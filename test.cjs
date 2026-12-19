@@ -3,10 +3,10 @@ const vm = require('node:vm')
 const assert = require('node:assert/strict')
 const source = fs.readFileSync(__dirname + '/index.html', 'utf8')
 const physics = source.slice(source.indexOf('const tracks='), source.indexOf('function loop()'))
-const simulate = vm.runInNewContext(physics + `
- (function run(i, dx, idle){
+const simulate = vm.runInThisContext(physics + `
+ (function run(i, dx, idle, week=0){
   idx=i
-  level=course(i)
+  level=course(i,week)
   if (Math.abs(level.end * level.spb - 35) > 1e-9) throw Error("Wrong course length")
   if (level.targets.at(-1) + 4.5 >= level.end * level.unit) throw Error("Final jump truncated")
   resetPhysics()
@@ -29,6 +29,7 @@ const simulate = vm.runInNewContext(physics + `
 for(let i=0;i<5;i++){
  for(let dx of [.017,.027,.035]) assert.equal(simulate(i,dx,false),1000)
  assert.equal(simulate(i,.035,true),'Spike hit')
+ for(let week=20801;week<20801+52*7;week+=7)assert.equal(simulate(i,.035,false,week),1000,'Week '+week+' course '+(i+1))
  console.log('Passed course', i+1)
 }
 
