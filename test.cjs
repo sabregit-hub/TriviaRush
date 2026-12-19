@@ -49,3 +49,30 @@ vm.runInNewContext(physics + `
  assert(maxTurn>6 && spin===0 && landing>0)
 `,{assert})
 console.log('Passed flight and landing checks')
+
+// Exercise the actual answer shuffle, including save/reload validation.
+const questions=source.slice(source.indexOf('function shuffle('), source.indexOf('const dev='))
+vm.runInNewContext(questions + `
+ const bank=Array(100).fill(['Sample','Correct','One','Two','Three'])
+ const random=()=>()=>.5
+ let saved
+ const state={mixed:true}
+ function save(){saved=JSON.stringify(state.orders)}
+ const counts=[0,0,0,0]
+ for(let trial=0;trial<10000;trial++){
+  state.orders=null
+  const correct=[]
+  for(let i=0;i<5;i++){
+   const q=question(i)
+   assert.deepEqual([...q.choices].sort(),[0,1,2,3])
+   state.orders=JSON.parse(saved)
+   assert.deepEqual(question(i).choices,q.choices)
+   const pos=q.choices.indexOf(0)
+   correct.push(pos);counts[pos]++
+  }
+  assert(new Set(correct).size>1)
+ }
+ assert(counts.every(n=>n>11500&&n<13500))
+ assert(!validOrders(Array(5).fill([0,0,2,3])))
+ console.log('Correct positions in 50,000 questions (A/B/C/D)',counts)
+`,{assert,console})

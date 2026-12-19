@@ -321,10 +321,25 @@ function shuffle(list,r){
 }
 const now=new Date(), day=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000
 const dateLabel=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})
+// Shuffle once per run. Reject an entire one-letter answer key without
+// forcing a predictable quota or preventing ordinary consecutive repeats.
+function validOrders(orders){
+ return Array.isArray(orders)&&orders.length===5&&orders.every(row=>
+  Array.isArray(row)&&row.length===4&&[0,1,2,3].every(n=>row.includes(n))
+ )&&orders.some(row=>row.indexOf(0)!==orders[0].indexOf(0))
+}
+function newOrders(){
+ let orders
+ do{
+  orders=Array.from({length:5},()=>shuffle([0,1,2,3],Math.random))
+ }while(!validOrders(orders))
+ return orders
+}
 function question(i){
+ if(!state.orders){state.orders=newOrders();save()}
  const pool=state.mixed?shuffle(bank.slice(),random(Math.floor(day/20)*7927)):bank.slice(i*10,i*10+10)
  const [title,...options]=state.mixed?pool[day%20*5+i]:shuffle(pool,random(Math.floor(day/10)*937+i*501))[day%10]
- return {title,choices:shuffle([0,1,2,3],random(day*911+i)),options}
+ return {title,choices:state.orders[i],options}
 }
 
 const dev=false, testLink=''
@@ -341,7 +356,7 @@ function readGame(stamp){
   if(!item.runs.every(r=>typeof r?.right==='boolean'&&validPoints(r.points)))return null
   const runs=item.runs.map(({right,points})=>({right,points}))
   const picked=runs.length<5&&[0,1,2,3].includes(item.picked)?item.picked:null
-  return {runs,picked,active:item.active===true&&picked!==null,mixed:item.mixed!==false,
+  return {runs,picked,orders:validOrders(item.orders)?item.orders:null,active:item.active===true&&picked!==null,mixed:item.mixed!==false,
    progress:item.active===true&&validPoints(item.progress)?item.progress:0}
  }catch{return null}
 }
