@@ -81,11 +81,20 @@ main.quiz{background:radial-gradient(ellipse at 72% 38%,#382078,transparent 59%)
 body:has(.testbar) main{padding-bottom:54px}
 .flightPick{margin:0 0 16px;padding:8px;font-size:15px}
 @media(max-height:540px){body:has(.testbar) #game{width:min(100%,119vh)}}
+
+#backHome,.dismiss{font:28px/1 Arial;width:44px;height:44px;padding:0;align-items:center;justify-content:center;color:white}
+#backHome[hidden]{display:none}
+.dismiss{position:absolute;right:10px;top:10px}
+#leave button{margin:6px}
+@media(max-width:390px){header{gap:6px;padding-inline:9px}.brand{font-size:14px;gap:4px}}
+@media(max-height:530px){body:has(#game) header{display:flex;pointer-events:none;padding:4px}body:has(#game) header>*:not(#backHome){display:none}#backHome{pointer-events:auto;margin-left:auto}}
+.trackRow{display:flex;gap:9px;align-items:stretch;margin:10px 0}.trackRow .choice{margin:0;flex:1}.listen{font:21px Space;color:var(--gold);width:49px;padding:4px}.listen[aria-pressed=true]{background:#583885}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header><div class="brand"><svg width="25" height="32" viewBox="0 0 24 30"><path fill="#ffdf49" d="M10 0H23L14 11H23L3 30L9 17H1Z"/></svg><div>Trivia <b>Rush</b></div></div>
-<button id="help" aria-label="How to play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 2v2"/></svg><span>How to play</span></button><button id="sound" aria-label="Toggle sound"></button></header>
-<main></main><dialog><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Right or wrong, you always get one run.</p><p>Tap, click or press Space to jump. Hold to keep jumping on landing. In flight, use short taps to stay level, hold to climb and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. A new challenge starts at local midnight.</p><button class="cta" onclick="this.closest('dialog').close()">Got it</button></dialog>
+<button id="help" aria-label="How to play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 2v2"/></svg><span>How to play</span></button><button id="sound" aria-label="Toggle sound"></button><button hidden id="backHome" title="Back to home" aria-label="Back to home">×</button></header>
+<dialog id="leave"><h2>End this run?</h2><p>Your progress will count as your one attempt for this round.</p><button onclick="leave.close();track.focus()">Keep playing</button> <button id="endNow">End run</button></dialog>
+<main></main><dialog id="rules"><button class="dismiss" aria-label="Close help" onclick="this.closest('dialog').close()">×</button><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Right or wrong, you always get one run.</p><p>Tap, click or press Space to jump. Hold to keep jumping on landing. In flight, use short taps to stay level, hold to climb and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. A new challenge starts at local midnight.</p><button class="cta" onclick="this.closest('dialog').close()">Got it</button></dialog>
 <script>
 'use strict'
 function random(seed){
@@ -289,7 +298,7 @@ const key='triviaRush1-'+day, bonus=200, maximum=1000
 let state={runs:[],picked:null,active:false,mixed:true},audio,muted=false,playing=false,paused=false
 try{if(!dev)state=JSON.parse(localStorage.getItem(key))||state;muted=localStorage.getItem('quiet')==='yes'}catch{}
 function save(){if(dev)return;try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
-const help=document.querySelector('#help'),dialog=document.querySelector('dialog'),sound=document.querySelector('#sound')
+const help=document.querySelector('#help'),dialog=document.querySelector('#rules'),sound=document.querySelector('#sound')
 function tone(freq,len=.12){
  if(muted||!window.AudioContext)return
  audio??=new AudioContext()
@@ -307,7 +316,27 @@ sound.onclick=()=>{if(playing)track.focus();muted=!muted;if(bus)bus.gain.value=m
 dialog.onclose=()=>{if(track?.isConnected)track.focus()}
 help.onclick=()=>{pause();dialog.showModal()}
 const total=()=>state.runs.reduce((n,a)=>n+a.points+(a.right?bonus:0),0)+(state.picked===0?bonus:0)
+const backHome=document.querySelector('#backHome'),leave=document.querySelector('#leave')
+function returnHome(){
+ clearInterval(loungeTimer);loungeTimer=null
+ cancelAnimationFrame(frame);silence()
+ playing=paused=practice=flightOnly=held=dead=false
+ track=null;home()
+}
+backHome.onclick=()=>{
+ if(dead)return
+ if(playing&&!practice){pause();leave.showModal()}
+ else returnHome()
+}
+leave.onclose=()=>{if(playing&&paused)track.focus()}
+document.querySelector('#endNow').onclick=()=>{
+ leave.close();finish(points(),false,'Run ended');returnHome()
+}
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!dialog.open&&!leave.open&&!backHome.hidden){e.preventDefault();backHome.click()}
+})
 function show(content,home=false){
+ backHome.hidden=home
  main.className=home?'home':''
  main.innerHTML=content+(dev?'<div class="testbar">TEST MODE　<a href="?dev=1">Restart</a>　<a href="index.html">Exit</a></div>':'');background();window.scrollTo(0,0)
 }
@@ -316,6 +345,7 @@ function action(label,fn){
  main.firstElementChild.appendChild(btn)
 }
 function home(){
+ stopPreview()
  show(`<section><div class="kicker">${dev?'Developer replay':'Daily challenge'}</div><h1>Trivia<span>Rush</span></h1>
  <p>5 questions. 5 runs. One daily score.</p>
  <button class="cta" id="play"><svg width="18" height="20" viewBox="0 0 18 20"><path fill="currentColor" d="M1 1L17 10L1 19Z"/></svg>${state.runs.length===5?'View results':state.runs.length||state.picked!==null?'Continue':dev?'Start test':'Play today'}</button><div><button class="practice" onclick="practiceMenu()">♫　Rush practice</button></div><div class="date">${dateLabel}</div>${testLink}</section>`,true)
@@ -357,20 +387,41 @@ function quiz(){
  if(locked)action('Ready for run '+(state.runs.length+1),ready)
 }
 const tracks=['Citrus Coast','Night Market','Deep Signal','Iron Cathedral','Event Horizon']
-const genres=['Melodic techno','Acid techno','Hard techno','Hardstyle','Frenchcore'],bpm=[128,138,150,165,200]
+const genres=['Melodic techno','Acid techno','Euphoric hardstyle','Happy hardcore','Frenchcore'],bpm=[128,138,150,165,200]
+const runSeconds=35
 const charts=[
-'1..2..G.1.U.G.D..S.2G.1..UUDD.2..S.G2.2..',
-'2.G.S.UUGDD.2S.3.GT.2.UUDD.S2.G.3T.2S.GUUDD.3.G2.',
-
-'2.G.UUDD..S.2..F..U.G.D.2S..UUDD.G.S.2G.2..',
-'2SUUDD.3.GT.2S.UUGDD..F..3T.SG.UUDD.TT3..S2.G3.SUUDD.',
-'3TUUDD.SG3.TT.UUGDD.3S.TG.F..TT3.SUUDD.G3S.TUUDD.F..3TGS.UUGDD.3S3.'
+'1..2.G.1.U.G.D.S.2G.1.UUDD.2.S.G2.2..UGD.S.2G.2.T.2..UUDD.G2.S.3.G.3.',
+'2.GS.UUGDD.2S.3.GT.2UUDD.S2.G.3T.2SGUUDD.3.G2.3ST3UUGDD.3S3G3.3TT3S3.G3.3.',
+'2S.G.UUDD.3S.TG.F..U.G.D.2S3.UUDD.G.S.2G.2TT.SUUGDD.2G.2S.T2G.2.S2G.',
+'2SUUDD.3.GT.2S3UUGDD..F..3T3SG3UUDD.TT33S23G3.SUUDD.33GT.F..3T3SG3.',
+'3TUUDD.SG3.TT.UUGDD.3S.TG.F..TT3.SUUDD.G3S.TUUDD.F..3TGS3UUGDD33S333T3GS33TUUDD333T3S3G3.3T.'
 ]
 let flightOnly=false,landing=0,launchY=0,airTime=0,rollLength=0,practice=false,idx=0,track,ctx,scene,level,tip,beat,origin,frame,nextNote,bus,colour
 let x,y,v,grounded,queue,held,flying,spin,jumps,trail,dead
+let listenTimer=null,listenButton=null
+function stopPreview(){
+ if(!listenTimer)return
+ clearInterval(listenTimer);listenTimer=null;silence()
+ listenButton.textContent='♫';listenButton.setAttribute('aria-pressed','false');listenButton=null
+}
+function preview(i,btn){
+ const same=btn===listenButton
+ stopPreview()
+ if(same||!window.AudioContext)return
+ audio??=new AudioContext();audio.resume()
+ if(muted)sound.click()
+ idx=i;level=course(i);beat=0;music();origin=nowTime()+.08
+ listenButton=btn;btn.textContent='■';btn.setAttribute('aria-pressed','true')
+ function tick(){
+  beat=Math.max(0,(nowTime()-origin)/level.spb)
+  if(beat>=level.end)stopPreview()
+  else schedule()
+ }
+ listenTimer=setInterval(tick,45);tick()
+}
 function practiceMenu(){
  practice=true;flightOnly=false
- show('<section class="panel"><div class="kicker">Rush practice</div><p>Unlimited runs · Daily score unaffected</p>'+tracks.map((t,i)=>`<button class="choice" onclick="idx=${i};ready()">${i+1}　${t}<small>${bpm[i]} BPM ▶</small></button>`).join('')+'<div>'+[2,3,4].map(i=>`<button class="flightPick" onclick="flightOnly=true;idx=${i};ready()">Flight 0${i+1}</button>`).join(' ')+'</div><button onclick="practice=false;home()">Back home</button></section>')
+ show('<section class="panel"><div class="kicker">Rush practice</div><p>35 seconds per run · ♫ Preview music</p>'+tracks.map((t,i)=>`<div class="trackRow"><button class="choice" onclick="idx=${i};ready()">${i+1}　${t}<small>${bpm[i]} BPM ▶</small></button><button class="listen" aria-label="Preview ${t}" title="Preview music" onclick="preview(${i},this)">♫</button></div>`).join('')+'<div>'+[2,3,4].map(i=>`<button class="flightPick" onclick="flightOnly=true;idx=${i};ready()">Flight 0${i+1}</button>`).join(' ')+'</div><button onclick="practice=false;home()">Back home</button></section>')
 }
 function course(i){
  let floors=[],danger=[],flights=[],targets=[],h=0,l=-10,d=4,unit=[4.94,5.02,5.08,5.05,4.95][i]
@@ -380,6 +431,7 @@ function course(i){
  let end=a+unit*(i===4?10:12)
  flights.push([a,end])
  let route=[[3,5,3,2,4,3],[3,5,2,4.5,2,4,3],[4.4,2.2,4.8,2.2,4.6,2.2,4.8,3]][i-2]
+ if(flights.length>1)route=route.map((z,j)=>j===0||j===route.length-1?z:6.9-z)
  route.forEach((z,j)=>{
  let p=a+6+j*(end-a-10)/(route.length-1),gap=[0,0,2.32,1.86,1.58][i]
  for(let sign of [-1,1])danger.push({k:'gate',a:p,h:z+sign*gap,sign})
@@ -398,7 +450,7 @@ function course(i){
  d++
  }
  floors.push([l,d*unit+30,h])
- return {floors,danger,flights,targets,unit,end:d+1,spb:60/bpm[i]}
+ return {floors,danger,flights,targets,unit,end:runSeconds*bpm[i]/60,spb:60/bpm[i]}
 }
 function nowTime(){return audio?audio.currentTime:performance.now()/1000}
 function silence(){if(bus){bus.disconnect();bus=null}}
@@ -469,7 +521,7 @@ const sector=level.flights.find(([a,b])=>x>=a&&x<b)
 function points(){if(flightOnly)return Math.max(0,Math.min(100,Math.floor(100*(x-level.flights[0][0])/(level.flights[0][1]-level.flights[0][0]))))*10;return Math.min(100,Math.floor(x/(level.end*level.unit)*100))*10}
 function loop(){
  if(paused||!playing)return
- let goal=Math.max(0,(nowTime()-origin)/level.spb)*level.unit
+ let goal=Math.min(level.end,Math.max(0,(nowTime()-origin)/level.spb))*level.unit
  if(goal-x>level.unit*1.5){pause();return}
  schedule()
  let fail
@@ -477,14 +529,14 @@ function loop(){
  beat=x/level.unit
  trail.unshift([x,y]);while(trail.length>2&&x-trail[trail.length-2][0]>3.4)trail.pop()
  draw()
- if(fail||beat>=level.end||(flightOnly&&x>=level.flights[0][1])){
+ if(fail||x>=level.end*level.unit||(flightOnly&&x>=level.flights[0][1])){
  dead=true;playing=false;silence();tone(fail?96:900,.35)
  setTimeout(()=>{if(dead)endRun(!fail,fail||'Finish line!')},320);return
  }
  frame=requestAnimationFrame(loop)
 }
 function input(){
- if(!track?.isConnected||dialog.open||dead)return
+ if(!track?.isConnected||dialog.open||leave.open||dead)return
  track.focus({preventScroll:true})
  if(!playing||paused){
  if(window.AudioContext){audio??=new AudioContext();audio.resume()}
@@ -503,9 +555,17 @@ function music(){
  silence()
  if(!audio)return
  bus=audio.createGain();bus.gain.value=muted?0:.65;const low=audio.createBiquadFilter(),limiter=audio.createDynamicsCompressor()
- low.type='lowshelf';low.frequency.value=125;low.gain.value=-4
+ low.type='lowshelf';low.frequency.value=125;low.gain.value=idx>=2?-6:-4
  limiter.threshold.value=-13;limiter.ratio.value=4;limiter.attack.value=.004;limiter.release.value=.11
- bus.connect(low).connect(limiter).connect(audio.destination)
+ const output=audio.createGain()
+ output.gain.value=idx>=2?.78:1
+ output.gain.setValueAtTime(output.gain.value,audio.currentTime)
+ const remaining=(level.end-beat)*level.spb
+ if(remaining>.8){
+  output.gain.setValueAtTime(output.gain.value,audio.currentTime+remaining-.62)
+  output.gain.linearRampToValueAtTime(0,audio.currentTime+remaining+.08)
+ }
+ bus.connect(low).connect(limiter).connect(output).connect(audio.destination)
  nextNote=Math.max(0,Math.ceil(beat*4-.001))
  const S=audio.sampleRate,rand=random(417),tau=2*Math.PI
  function sample(seconds,fn){
@@ -513,20 +573,19 @@ function music(){
  for(let j=0;j<data.length;j++)data[j]=fn(j/S,j)
  return buf
  }
- let phase=0,n0=0,previous=0
+ let phase=0,n0=0
  kit=[
  sample(level.spb*.99,t=>{
- if(idx>=3){
-  // Pitched hardstyle tail or a short Frenchcore punch with a separate offbeat.
-  const fast=idx===4,b=t/level.spb
-  phase+=tau*((fast?74:65.41)+(fast?370:265)*Math.exp(-t*(fast?95:60)))/S
-  const sine=Math.sin(phase),snap=Math.exp(-t*47)
-  const raw=Math.tanh(3.6*sine+2.4*Math.sin(phase*2+.6*sine)+1.6*Math.sin(phase*4))
-  previous+=(raw-previous)*.024
-  const crunch=raw-previous
-  const attack=(snap*(rand()-.5)*.5+Math.sin(phase*1.04)*Math.exp(-t*19))*.68
-  const tail=fast?Math.exp(-b*9):Math.min(1,b*7)*(1-b**3)*.72
-  return (attack+tail*(crunch+.18*sine))*Math.min(1,t*600,(.99-b)*35)
+ if(idx>=2){
+  // Short pitched transients and a separately enveloped tonal tail.
+  const b=t/level.spb,base=[58,65.41,78][idx-2]
+  const fall=[48,65,94][idx-2],sweep=[155,230,275][idx-2]
+  phase+=tau*(base+sweep*Math.exp(-t*fall))/S
+  const punch=Math.sin(phase)*Math.exp(-t*[20,25,34][idx-2])
+  const attack=(rand()-.5)*.17*Math.exp(-t*160)
+  const tone=Math.sin(phase*2+.44*Math.sin(phase*3))+.28*Math.sin(phase*4)
+  const body=idx===3?.36*Math.sin(Math.PI*b)*Math.exp(-b*1.65):.16*Math.exp(-b*7)
+  return (punch+attack+tone*body)*Math.min(1,t*520,(.99-b)*32)
  }
  let f=[53,49,45][idx]+195*Math.exp(-t*48)
  phase+=tau*f/S
@@ -559,91 +618,139 @@ const melodies=[
  [12,null,null,19,22,null,24,null,22,null,null,19,17,null,15,null],
  [12,19,24,19,15,null,19,15,10,17,22,17,14,17,19,null]
 ]
-// Lead events are [sixteenth, semitone above C5, duration in sixteenths].
-const anthem=[
- [[0,3,5],[6,7,2],[8,10,5],[14,7,2]],
- [[0,8,6],[6,7,2],[8,3,4],[12,0,4]],
- [[0,3,3],[3,5,3],[6,7,6],[12,12,4]],
- [[0,10,6],[6,7,2],[8,5,4],[12,2,3]]
+// Intervals above C4. Each row is a bar, each event starts on a sixteenth.
+const horizon=[
+ [[0,7,6],[6,10,2],[8,14,5],[14,12,2]],
+ [[0,10,8],[10,5,2],[12,7,4]],
+ [[0,3,3],[3,5,3],[6,7,7],[14,3,2]],
+ [[0,5,6],[6,2,2],[8,0,7]],
+ [[0,7,6],[6,10,2],[8,15,6],[14,14,2]],
+ [[0,12,7],[8,10,4],[12,7,4]],
+ [[0,8,3],[3,10,3],[6,12,6],[12,15,3]],
+ [[0,14,6],[6,10,2],[8,7,7]]
 ]
-const sprint=[
- [12,7,3,7,12,14,15,19],[17,15,12,8,5,8,12,15],
- [10,5,2,5,10,12,14,17],[15,14,12,7,3,7,10,7]
+const skylight=[
+ [[0,9,3],[3,12,2],[6,16,3],[10,14,2],[12,12,3]],
+ [[0,7,2],[3,12,2],[6,14,3],[10,12,2],[14,7,2]],
+ [[0,5,3],[3,9,2],[6,12,3],[10,9,2],[12,16,3]],
+ [[0,14,3],[4,16,2],[7,19,4],[12,7,3]]
 ]
-function rave(n,t,s,bar,j){
- const tick=s/4,part=bar%4,q=j%4,hz=k=>523.25*2**(k/12)
- if(idx===3){
-  // Two-bar lift, snare build, pitched drop, half-time break and reprise.
-  const root=[0,-4,3,-2][part],build=bar===2||bar===10,rest=bar===0||bar===9
-  if(build){
-   if(j===0)drum(3,t,.25,.8/(s*4))
-   if(j%2===0||j>=10)drum(2,t,.12+.017*j,1+j*.032)
-  }else if(!rest){
-   if(q===0&&!(part===3&&j===12))drum(0,t,.59,2**(root/12))
-   if(part===3&&j===12)for(let k=0;k<3;k++)drum(0,t+k*s/3,.33,1.25+.2*k)
-   if(j===4||j===12)drum(2,t,.39)
-   if(q===2)drum(1,t,.21,.78)
+const fugue=[
+ [14,9,5,9,14,16,17,21],[19,17,14,10,7,10,14,17],
+ [12,7,4,7,12,14,16,19],[17,16,13,9,4,9,13,16],
+ [17,14,9,14,17,21,24,21],[22,17,14,10,14,17,19,17],
+ [19,16,12,7,12,16,19,16],[21,16,13,9,10,9,7,4]
+]
+const chords=[
+ [[0,3,7,14],[-4,0,3,7],[-9,-5,-2,3],[-2,2,5,10]],
+ [[-3,0,4,9],[-5,0,4,7],[-7,-3,0,5],[-5,-1,2,7]],
+ [[-10,-3,2,5],[-2,2,5,10],[0,4,7,12],[-3,1,4,9]]
+]
+const pitch=key=>261.6256*2**(key/12)
+function keys(t,key,dur,gain){
+ const f=pitch(key)
+ voice(t,f,dur,gain,'sine')
+ voice(t+.003,f*1.002,dur*.88,gain*.43,'sine')
+ voice(t,f*2.003,dur*.42,gain*.37,'sine')
+ voice(t,f*3.011,.16,gain*.15,'sine')
+}
+function ensemble(t,key,len,gain,soft=false){
+ const f=pitch(key)
+ for(const c of [-11,0,11]){
+  let o=audio.createOscillator(),env=audio.createGain(),pan=audio.createStereoPanner(),filter=audio.createBiquadFilter()
+  const attack=Math.min(len*.4,soft?.11:.024)
+  o.type=soft?'triangle':'sawtooth';o.detune.value=c;pan.pan.value=c/14
+  o.frequency.setValueAtTime(f*(soft?1:.989),t);o.frequency.linearRampToValueAtTime(f,t+attack)
+  filter.frequency.setValueAtTime(soft?950:Math.min(4100,f*6),t)
+  filter.frequency.exponentialRampToValueAtTime(soft?610:f*2,t+len)
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(gain,t+attack)
+  env.gain.linearRampToValueAtTime(gain*.7,t+len*.94)
+  env.gain.exponentialRampToValueAtTime(.0001,t+len+.095)
+  o.connect(filter).connect(env).connect(pan).connect(bus);o.start(t);o.stop(t+len+.11)
+ }
+}
+function rave(t,s,bar,j){
+ const tick=s/4,part=bar%4,q=j%4,chord=chords[idx-2][part],root=chord[0]
+ const lift=idx===2,sprint=idx===4
+ const build=lift?[3,15].includes(bar):sprint?[5,17].includes(bar):[3,15].includes(bar)
+ const rest=lift?bar<2||bar===12||bar===13: sprint?bar<4||bar===16:bar<1||bar===12||bar===13
+ const final=bar>=(lift?20:sprint?28:23)
+ const drop=!build&&!rest&&!final
+ if(final){
+  if(j===0&&bar===(lift?20:sprint?28:23)){
+   for(const k of chords[idx-2][0])keys(t,k,2.2,.085)
+   ensemble(t,idx===2?12:idx===3?9:14,1,.04,true)
+  }
+  return
+ }
+ if(build){
+  if(j===0)drum(3,t,.145,.8/(s*4))
+  if(j<15&&(j%2===0||j>=10))drum(2,t,.063+.009*j,1+j*.036)
+ }
+ if(drop){
+  if(q===0&&!(part===3&&j===12))drum(0,t,lift?.32:sprint?.285:.30,lift?2**(root/12):1)
+  if(part===3&&j===12)for(let r=0;r<(sprint?4:3);r++)drum(r%2?2:0,t+r*s/(sprint?4:3),.146,1.08+r*.12)
+  if(j===4||j===12)drum(2,t,.235,sprint?1.25:1)
+  if(q===2){
+   drum(1,t,.155,sprint?1.12:.84)
+   synth(t,pitch(root-12),s*.68,lift?.072:.086,'triangle',1040)
+  }
+  if(!lift&&q===3&&bar%2)drum(1,t,.058,1.52)
+ }
+ if(j===0){
+  for(let k of chord.slice(0,3))ensemble(t,k-12,s*3.72,rest?.022:.015,true)
+ }
+ if(build&&j>11)return
+ if(sprint){
+  // Start on piano, then trade the high arpeggio with a sustained string answer.
+  if(j%2===0){
+   const k=fugue[bar%8][j/2]
+   keys(t,k,s*(rest?3.4:1.9),j%4?.066:.103)
+   if(j%4===0)keys(t+.003,k-12,s*2,.059)
   }
   if(j===0||j===8){
-   for(let k of [0,7,12])synth(t,hz(root+k-24),2.7*s,.078,'sawtooth',1800)
+   const k=fugue[bar%8][j/2]
+   ensemble(t,k-12,s*1.94,.041,rest||part%2===0)
+   if(drop&&bar>=8)voice(t+.03,pitch(k+7),s*1.8,.049,'triangle')
   }
-  const event=anthem[part].find(a=>a[0]===j)
-  if(!event||build&&j>9)return
-  const f=hz(event[1]),len=tick*event[2]
-  // Detuned sustained lead with a lower octave and dotted echo.
-  for(let cents of [-19,-8,0,8,19]){
-   const o=audio.createOscillator(),g=audio.createGain(),p=audio.createStereoPanner()
-   o.type='sawtooth';o.frequency.value=f;o.detune.value=cents;p.pan.value=cents/23
-   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(rest?.026:.048,t+.016)
-   g.gain.linearRampToValueAtTime(.029,t+len*.82);g.gain.exponentialRampToValueAtTime(.0001,t+len+.06)
-   o.connect(g).connect(p).connect(bus);o.start(t);o.stop(t+len+.07)
+  return
+ }
+ const event=(lift?horizon[bar%8]:skylight[part]).find(a=>a[0]===j)
+ if(event){
+  let [,key,length]=event
+  if(!lift&&bar%8>=4&&j===0)key+=12
+  const len=tick*length
+  if(rest||build)keys(t,key,len*2.4,.135)
+  else{
+   ensemble(t,key,len,.051)
+   voice(t,pitch(key-12),len*1.9,.112,'triangle')
+   if(lift&&bar>=8)ensemble(t,key+12,len,.015,true)
   }
-  synth(t,f/2,len*1.8,.134,'sawtooth',3100);voice(t+tick*3,f,len,.065,'triangle')
- }else{
-  // Frenchcore alternates clipped downbeats with a rolling, pitched offbeat.
-  const root=[0,-7,-2,-9][part],breakdown=bar===4||bar===12,fill=part===3&&j>=12
-  if(!breakdown){
-   if(q===0&&!fill)drum(0,t,.61)
-   if(q===2&&!fill){
-    synth(t,hz(root-30),s*.8,.255,'sawtooth',1450)
-    voice(t,hz(root-18),s*.32,.091,'square',hz(root-30))
-    drum(1,t,.24,1.06)
-   }
-   if(fill)drum(j%2?2:0,t,.36,1.15+(j-12)*.24)
-   if(j===4||j===12)drum(2,t,.30,1.3)
-   if(j%2&&bar>5)drum(1,t,.078,1.7)
-  }else if(j===0)drum(3,t,.21,.8/(s*4))
-  if(j%2===0){
-   const k=sprint[part][j/2],f=hz(k-12)
-   if(bar<2||breakdown||bar%8>=5){
-    voice(t,f,s*1.7,.19,'triangle')
-    voice(t,f*3,s*.39,.046,'sine')
-    voice(t+s*.75,f*1.5,s,.045,'sine')
-   }else if(j%4===0||j===6||j===14){
-    synth(t,f,s*.91,.14,'square',4100)
-    synth(t,f*1.5,s*.69,.104,'sawtooth',3900,9)
-   }
-  }
+  voice(t+tick*3,pitch(key),len*1.22,.048,'sine')
+ }
+ if(lift&&j%4===2)keys(t,chord[(j-2)/4]+12,s*1.2,.046)
+ if(!lift&&[2,5,8,11,14].includes(j)){
+  for(const k of chord.slice(1))synth(t,pitch(k),tick*3,.063,'sawtooth',2200)
  }
 }
 
 function schedule(){
  if(!bus)return
  const s=level.spb
- while(nextNote/4<beat+.6){
+ while(nextNote/4<Math.min(beat+.6,level.end)){
  let n=nextNote++,b=n/4,t=origin+b*s
  if(t<nowTime()-.03)continue
  let bar=Math.floor(n/16),j=n%16,section=bar%8
- if(idx>=3){rave(n,t,s,bar,j);continue}
+ if(idx>=2){rave(t,s,bar,j);continue}
  let root=[[0,-4,3,-2],[0,0,3,-2],[0,1,0,-5],[0,-4,-2,-5],[0,-2,-4,-5]][idx][bar%4]
  let hz=k=>[55,49,46.25,51.91,55][idx]*2**((k+root)/12)
  const build=section===3,drop=section>=4,breakdown=bar===8||bar===9
  if(j===12&&build)drum(3,t,.24,.8/s)
- if(n%4===0&&!breakdown&&(!build||j<12))drum(0,t,[.5,.49,.54][idx])
+ if(n%4===0&&!breakdown&&(!build||j<12))drum(0,t,[.5,.49,.30][idx])
  if(j===4||j===12||build&&j>=10)drum(2,t,.32,idx===4?1.32:1)
  if(n%4===2||idx===2&&n%2||drop&&j>12)drum(1,t,n%4===2?.25:.10,n%4===2?.86:1.6)
  if(!breakdown&&(n%4===2||idx===2&&j%4!==0||idx===4&&j%4===3))
- synth(t,hz(0),s*.61,.145,idx===0?'triangle':'sawtooth',idx===4?1040:470)
+ synth(t,hz(0),s*.61,idx===2?.062:.145,idx===1?'sawtooth':'triangle',idx===4?1040:470)
  if(j===0&&(idx===0||breakdown||idx===3))for(let k of [12,19,27])synth(t,hz(k),s*4,.105,'sawtooth',850)
  let k=melodies[idx][j]
  if(k==null||build&&j>11)continue
@@ -651,11 +758,6 @@ function schedule(){
  voice(t,hz(k+12),s*1.15,.16,'triangle')
  voice(t+s*.75,hz(k+12),s,.047,'sine')
  }else if(idx===1)synth(t,hz(k+12),s*.59,.12,'sawtooth',690+1750*(1+Math.sin(b*.58)))
- else if(idx===2){
- synth(t,hz(k+12),s*.52,.16,'square',drop?2950:990)
- if(j===0||j===10)voice(t,hz(36),s*.8,.10,'triangle',hz(8))
-
- }
  }
 }
 function voice(t,f,length,gain,type='sine',end){
@@ -683,6 +785,7 @@ function lounge(){
  queue();loungeTimer=setInterval(queue,180)
 }
 function ready(){
+ stopPreview()
  clearInterval(loungeTimer);loungeTimer=null;silence()
  if(!practice)idx=state.runs.length
  level=course(idx);colour=[195,266,25,156,338][idx]
@@ -695,7 +798,7 @@ function ready(){
  draw();tip.textContent='Tap or Space to start • '+(idx>=2?'Hold to rise in flight, release to dive':'Tap again to jump')
 }
 window.addEventListener('keydown',e=>{
- if(!track?.isConnected||dialog.open||e.target.tagName==='BUTTON')return
+ if(!track?.isConnected||dialog.open||leave.open||e.target.tagName==='BUTTON')return
  if(['Space','ArrowUp'].includes(e.code)){e.preventDefault();if(!e.repeat)input()}
 })
 function pause(){
@@ -853,7 +956,7 @@ function draw(){
  rect(c,edge,a-s,t-up*29,s*2,4)
  }
  }
- let goal=px(level.end*level.unit)
+ let goal=px(flightOnly?level.flights[0][1]:level.end*level.unit)
  if(goal<w+45)for(let j=0;j<18;j++)for(let k=0;k<2;k++)rect(c,(j+k)%2?'white':dark,goal+20*k,86+j*20,20,20)
 const ribbon=['#ff4d83','#ffa448','#ffeb65','#64fdbc','#45bdff','#aa80ff']
  c.save()

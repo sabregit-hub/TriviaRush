@@ -7,6 +7,8 @@ const simulate = vm.runInNewContext(physics + `
  (function run(i, dx, idle){
   idx=i
   level=course(i)
+  if (Math.abs(level.end * level.spb - 35) > 1e-9) throw Error("Wrong course length")
+  if (level.targets.at(-1) + 4.5 >= level.end * level.unit) throw Error("Final jump truncated")
   resetPhysics()
   let n=0
   while (x < level.end * level.unit) {

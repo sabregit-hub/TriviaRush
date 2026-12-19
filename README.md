@@ -6,19 +6,23 @@ Open **index.html** in a modern browser. Everything needed to play is in the fil
 
 Answer five questions and take one run per question. Correct answers earn 200 points. Each whole percent of progress earns 10 points. The daily maximum is 6,000. Results are stored locally in the current browser. Practice runs never change the daily score.
 
+Every full course takes 35 seconds. Use × or Escape to return home. During a live daily run, confirm before ending the attempt.
+
 Tap, click or press Space to start. Press again to jump. From course three onwards, the flight portals switch to hold-to-rise and release-to-dive controls. Landings, falls and collisions are determined by geometry. The music sets the pace without judging input timing.
 
 | Course | Music | BPM |
 |---|---|---:|
 | Citrus Coast | Melodic techno | 128 |
 | Night Market | Acid techno | 138 |
-| Deep Signal | Hard techno | 150 |
-| Iron Cathedral | Hardstyle | 165 |
+| Deep Signal | Euphoric hardstyle | 150 |
+| Iron Cathedral | Happy hardcore | 165 |
 | Event Horizon | Frenchcore | 200 |
 
 ## Editing and testing
 
 Open **Developer.html** beside index.html or add `?dev=1` to the game URL. Test mode uses the same daily questions, starts with an empty in-memory score and never saves results. Restart clears the test. Exit opens the normal daily. This is a testing shortcut, not access control.
+
+Select the music note beside any course in Rush practice to preview its soundtrack. Select it again to stop.
 
 For flight alone, choose **Rush practice** and then **Flight 03**, **04** or **05**. Short taps maintain altitude. Hold to accelerate upwards and release to coast into a dive. On land, holding repeats jumps.
 
