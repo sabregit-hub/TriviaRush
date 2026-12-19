@@ -4,7 +4,9 @@ Open **index.html** in a modern browser. Everything needed to play is in the fil
 
 ## Playing
 
-Answer five questions and take one run per question. Correct answers earn 200 points. Each whole percent of progress earns 10 points. The daily maximum is 6,000. Results are stored locally in the current browser. Practice runs never change the daily score.
+Answer five questions and play five courses. Correct answers earn 200 points. Each whole percent of progress earns 10 points. The daily maximum is 6,000. Results are stored locally in the current browser. Practice runs never change the daily score.
+
+After a failed run you can keep your score or retry as often as your current balance allows. Retries cost 500, 450, 400, 350 and 300 points respectively. Each fee is permanent. Only progress beyond your best run adds points, and the trivia bonus counts once.
 
 Every full course takes 35 seconds. Use × or Escape to return home. During a live daily run, confirm before ending the attempt.
 

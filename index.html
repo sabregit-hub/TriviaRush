@@ -115,11 +115,12 @@ body:has(main.home) #privacyOpen{display:inline-block;background:#120b30e6;color
 #privacy h2{margin:14px 0}
 #privacy button:not(.dismiss){padding:10px;font-size:15px}
 #privacy .cta{margin-right:7px}
+.decision{width:min(520px,100%)}.decision h2{margin:20px 0}.stake{background:#251d50;border:1px solid #6249a4;padding:16px;margin-top:18px;border-radius:16px;font-size:16px}.stake strong{color:#ffac94;font:16px Arc}.stake p{margin:8px 0}.stake small{display:block;margin-top:8px}.decide{display:flex;justify-content:center;gap:14px;align-items:center;flex-wrap:wrap;margin:22px 0 8px}.decide button{font-size:16px;padding:12px 16px}#retry{color:#ffd0bb;border-color:#cf7e8c}#rules{max-height:88svh;overflow:auto}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header><div class="brand"><svg width="25" height="32" viewBox="0 0 24 30"><path fill="#ffdf49" d="M10 0H23L14 11H23L3 30L9 17H1Z"/></svg><div>Trivia <b>Rush</b></div></div>
 <button id="help" aria-label="How to play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 2v2"/></svg><span>How to play</span></button><button id="sound" aria-label="Toggle sound"></button><button hidden id="backHome" title="Back to home" aria-label="Back to home">×</button></header>
-<dialog id="leave"><h2>End this run?</h2><p>Your progress will count as your one attempt for this round.</p><button data-do="resume">Keep playing</button> <button id="endNow">End run</button></dialog>
+<dialog id="leave"><h2>End this run?</h2><p>Your best distance will count. Any retry fee stays paid.</p><button data-do="resume">Keep playing</button> <button id="endNow">End run</button></dialog>
 <main></main>
 <dialog id="privacy" aria-labelledby="privacyTitle">
 <button class="dismiss" aria-label="Close privacy" data-do="close">×</button>
@@ -129,7 +130,7 @@ body:has(main.home) #privacyOpen{display:inline-block;background:#120b30e6;color
 <p><b>Sharing</b><br>Copy results writes a score summary and the game link to your clipboard. Save scorecard downloads an image. Nothing is posted automatically.</p>
 <button class="cta" data-do="close">Got it</button><button id="erase">Clear game data</button>
 <div id="confirmErase" hidden><p>Erase this browser’s scores, current run and sound preference? This cannot be undone.</p><button id="eraseNow">Erase game data</button></div>
-</dialog><dialog id="rules"><button class="dismiss" aria-label="Close help" data-do="close">×</button><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Right or wrong, you always get one run.</p><p>Tap, click or press Space to jump. Hold to keep jumping on landing. In flight, use short taps to stay level, hold to climb and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. New trivia at local midnight. Five new Rush layouts every Monday. Your best five daily scores count toward your weekly total.</p><button class="cta" data-do="close">Got it</button></dialog>
+</dialog><dialog id="rules"><button class="dismiss" aria-label="Close help" data-do="close">×</button><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Your first run is free, even if you answer incorrectly.</p><p>Retry a failed run as often as your balance allows. Runs 1–5 cost <b>500, 450, 400, 350 and 300</b> points per retry. Fees are final. Only progress beyond your best earns more points.</p><p>Tap, click or press Space to jump. Hold to keep jumping on landing. In flight, use short taps to stay level, hold to climb and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. New trivia at local midnight. Five new Rush layouts every Monday. Your best five daily scores count toward your weekly total.</p><button class="cta" data-do="close">Got it</button></dialog>
 <script>
 'use strict'
 function random(seed){
@@ -137,16 +138,50 @@ function random(seed){
 }
 function rect(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
 function star(c,x,y,s,color){rect(c,color,x-s,y,2*s+1,1);rect(c,color,x,y-s,1,2*s+1);if(s>2)rect(c,color,x-1,y-1,3,3)}
-const sprite=document.createElement("canvas");sprite.width=16;sprite.height=14;
-function makeCat(c){
- c.translate(8,7)
- const colors=['#170f32','#ffa125','#ffdf49','#fff5b1','#f77165']
- const rows=['00..........00..','020........0220.','022000000002220.','023333333333320.','0322222222222210','0322222222222210','0222200222220010','0222200222220010','0222200222220010','0244222333332210','0222222303032210','0122222333332110','011111111111110.','.0000000000000..']
- rows.forEach((row,j)=>[...row].forEach((k,i)=>{if(k!=='.')rect(c,colors[k],i-8,j-7,1,1)}))
+// One high-resolution turtle for course previews, the scorecard and both Rush modes.
+const sprite=document.createElement("canvas");sprite.width=sprite.height=384
+function makeTurtle(c){
+ c.scale(3,3);c.lineJoin='round';c.lineCap='round'
+ const ink='#673e30'
+ function shade(y,h,...colors){
+  const g=c.createLinearGradient(0,y,0,y+h)
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+  return g
+ }
+ function paint(p,fill,stroke=ink,width=2){
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke(p)}
+ }
+ function oval(x,y,w,h,...colors){
+  const p=new Path2D();p.ellipse(x,y,w,h,0,0,Math.PI*2);paint(p,...colors)
+ }
+ const shell=new Path2D('M6 95V26Q6 4 28 4H100Q122 4 122 26V95Z')
+ paint(shell,shade(4,94,'#f0c89f','#bc8057','#a75e3e'),'#4a2830',3)
+ c.save();c.clip(shell)
+ for(let d of [1,-1]){
+  c.save();c.translate(64,0);c.scale(d,1)
+  for(let s of ['M-30 3Q-47 9 -43 49Q-42 62 -59 70','M-34 0Q-58 5 -51 40Q-48 47 -60 51','M-9 3Q-22 16 -16 40','M0 18Q-27 18 -43 45Q-49 53 -58 49']){
+   paint(new Path2D(s),null,'#87553c',1.65)
+  }
+  c.restore()
+ }
+ paint(new Path2D('M4 87C30 87 22 36 64 36S98 87 124 87V100H4Z'),'#ffc48a')
+ c.restore()
+ paint(new Path2D('M7 113V95C36 95 27 43 64 43S92 95 121 95V113Q67 126 7 113Z'),shade(43,75,'#cbe68c','#b6d56c','#82a44d'),'#49412a',2.6)
+ for(let d of [-1,1]){
+  const x=64+d*37
+  oval(x,108,21,15,shade(94,30,'#dfedab','#a3c26a'),'#586032',2.3)
+  for(let i of [-1,1])oval(x+i*7,117,4.6,4.8,'#7c9446',null)
+  oval(64+d*23,86,4.3,3.7,'#ff6378',null)
+  oval(64+d*10.4,70,10.3,13.8,'#fffefa',ink,2.4)
+  oval(64+d*9,71,3.7,5,'#5a3424',null)
+  oval(65+d*9,69,1.55,1.8,'white',null)
+  oval(64+d*7,100,1.6,3,'#735336',null)
+ }
 }
-makeCat(sprite.getContext("2d"))
-function cat(c,x,y,size,angle){
- c.save();c.translate(Math.round(x),Math.round(y));c.rotate(angle);c.imageSmoothingEnabled=false;c.drawImage(sprite,-size/2,-size*7/16,size,size*14/16);c.restore()
+makeTurtle(sprite.getContext('2d'))
+function turtle(c,x,y,size,angle){
+ c.save();c.translate(Math.round(x),Math.round(y));c.rotate(angle);c.imageSmoothingEnabled=true;c.drawImage(sprite,-size/2,-size/2,size,size);c.restore()
 }
 function spike(c,x,y,s){
  for(let i=0;i<s;i++){
@@ -201,7 +236,7 @@ function skyline(c,w,h,y,hero){
  let t=i/(cx-5)
  ;['#ff5179','#ffae44','#ffed65','#48eedb','#9370ff'].forEach((v,j)=>rect(c,v,i,cy+Math.pow(1-t,2)*h*.094+(j-2)*3,1,3))
  }
- cat(c,cx,cy,size,-.22)
+ turtle(c,cx,cy,size,-.22)
  for(let i of [0,1])spike(c,cx+size*(.6+i*.75),y,Math.floor(size*.75))
  for(let i=0;i<3;i++)spike(c,w*.73+i*16,y,16)
  ;[[.13,.72],[.32,.79],[.68,.71],[.89,.55],[.27,.32],[.71,.27]].forEach(([x,t])=>star(c,w*x,y*t,4,'#ffe777'))
@@ -347,6 +382,10 @@ const testLink=location.protocol==='file:'&&!dev?'<a class="devLink" href="?dev=
 const key='triviaRush1-'+day, bonus=200, maximum=1000
 let state={runs:[],picked:null,active:false,mixed:true},audio,muted=false,playing=false,paused=false
 const monday=day-(day+3)%7
+const retryFees=[500,450,400,350,300]
+const validSpend=(n,i)=>Number.isInteger(n)&&n>=0&&n<=6000&&n%retryFees[i]===0
+const netRun=r=>r.points+(r.right?bonus:0)-(r.spent||0)
+const sumRuns=runs=>runs.reduce((sum,r)=>sum+netRun(r),0)
 const validPoints=n=>Number.isInteger(n)&&n>=0&&n<=1000&&n%10===0
 function readGame(stamp){
  try{
@@ -355,9 +394,13 @@ function readGame(stamp){
   const item=JSON.parse(raw)
   if(!Array.isArray(item?.runs)||item.runs.length>5)return null
   if(!item.runs.every(r=>typeof r?.right==='boolean'&&validPoints(r.points)))return null
-  const runs=item.runs.map(({right,points})=>({right,points}))
+  const runs=item.runs.map(({right,points,spent},i)=>({right,points,spent:validSpend(spent,i)?spent:0}))
+  if(sumRuns(runs)<0)return null
   const picked=runs.length<5&&[0,1,2,3].includes(item.picked)?item.picked:null
-  return {runs,picked,orders:validOrders(item.orders)?item.orders:null,active:item.active===true&&picked!==null,mixed:item.mixed!==false,
+  const p=item.pending
+  const pending=picked!==null&&p&&validPoints(p.points)&&validPoints(p.last)&&p.last<=p.points&&validSpend(p.spent,runs.length)&&p.spent<=sumRuns(runs)+p.points+(picked===0?bonus:0)?{points:p.points,spent:p.spent,last:p.last}:null
+  const retry=!!pending&&pending.spent>0&&item.retry===true
+  return {runs,picked,pending,retry,orders:validOrders(item.orders)?item.orders:null,active:item.active===true&&picked!==null,mixed:item.mixed!==false,
    progress:item.active===true&&validPoints(item.progress)?item.progress:0}
  }catch{return null}
 }
@@ -411,7 +454,8 @@ speaker()
 sound.onclick=()=>{if(playing)track.focus();muted=!muted;if(bus)bus.gain.value=muted?0:.65;speaker();tone(620);try{localStorage.setItem('quiet',muted?'yes':'no')}catch{}}
 dialog.onclose=()=>{if(track?.isConnected)track.focus()}
 help.onclick=()=>{pause();dialog.showModal()}
-const total=()=>state.runs.reduce((n,a)=>n+a.points+(a.right?bonus:0),0)+(state.picked===0?bonus:0)
+const total=()=>sumRuns(state.runs)+(state.picked===0?bonus:0)+(state.pending?state.pending.points-state.pending.spent:0)
+const canRetry=()=>!!state.pending&&!state.retry&&!state.active&&state.pending.points<maximum&&total()>=retryFees[state.runs.length]
 const backHome=document.querySelector('#backHome'),leave=document.querySelector('#leave')
 function returnHome(){
  clearInterval(loungeTimer);loungeTimer=null
@@ -471,7 +515,7 @@ function weekCard(){
    if(stamp===day)record=state
    else record=readGame(stamp)
   }
-  const score=record?.runs?.length===5?record.runs.reduce((sum,r)=>sum+r.points+(r.right?bonus:0),0):null
+  const score=record?.runs?.length===5?sumRuns(record.runs):null
   return {label,score,stamp}
  })
  const ranked=days.filter(d=>d.score!==null).sort((a,b)=>b.score-a.score)
@@ -508,8 +552,8 @@ async function exportCard(weeklyMode){
  label((weeklyMode?w.score:total()).toLocaleString('en-GB'),55,302,116,gold)
  label(weeklyMode?'/ 30,000':'/ 6,000',544,300,42)
  ;['#ff6384','#ff9857',gold,'#6beac8','#60ccff','#ba91ff'].forEach((color,i)=>rect(c,color,982,135+i*20,220,20))
- cat(c,941,199,168,-.18)
- const bars=weeklyMode?w.days:state.runs.map((r,i)=>({label:'Run '+(i+1),score:r.points+(r.right?bonus:0),counted:true}))
+ turtle(c,941,199,168,-.18)
+ const bars=weeklyMode?w.days:state.runs.map((r,i)=>({label:'Run '+(i+1),score:netRun(r),counted:true}))
  const stride=1080/bars.length
  bars.forEach((d,i)=>{
   const left=60+stride*i
@@ -518,7 +562,7 @@ async function exportCard(weeklyMode){
   label(d.label,left+15,409,23,'#cdb7ff','Space')
   label(d.score===null?'–':String(d.score),left+15,470,31,color)
   rect(c,'#34285c',left+15,495,stride-40,8)
-  if(d.score)rect(c,color,left+15,495,(stride-40)*d.score/(weeklyMode?6000:1200),8)
+  if(d.score>0)rect(c,color,left+15,495,(stride-40)*d.score/(weeklyMode?6000:1200),8)
  })
  label(weeklyMode?'Can you beat my week?':'Can you beat my score?',60,609,36)
  label(weeklyMode?w.played+' days played':state.runs.filter(r=>r.right).length+'/5 correct',890,609,28,gold,'Space')
@@ -536,6 +580,7 @@ function home(){
 }
 function stats(){return `<div class="stats"><span>Round ${state.runs.length+1} / 5</span><b>${total().toLocaleString()} pts</b></div>`}
 function quiz(){
+ if(state.pending)return state.retry?ready():showOffer()
  lounge()
  if(state.runs.length===5)return results()
  const q=question(state.runs.length),p=state.picked,locked=p!==null
@@ -1031,13 +1076,13 @@ function ready(){
  clearInterval(loungeTimer);loungeTimer=null;silence()
  if(!practice)idx=state.runs.length
  level=course(idx,monday);colour=[195,266,25,156,338][idx]
- show(`<section id="game"><div class="stats"><span>${practice?'Practice':'Run'} 0${idx+1} · ${tracks[idx]}</span><b>${genres[idx]} · ${bpm[idx]} BPM</b></div><canvas id="track" width="1200" height="540" tabindex="0" aria-label="Tap to jump, hold to fly"></canvas><div id="tip"></div>${practice?'<button class="exit" data-do="courses">Choose course</button>':''}</section>`)
+ show(`<section id="game"><div class="stats"><span>${practice?'Practice':state.retry?'Retry':'Run'} 0${idx+1} · ${tracks[idx]}</span><b>${genres[idx]} · ${bpm[idx]} BPM</b></div><canvas id="track" width="1200" height="540" tabindex="0" aria-label="Tap to jump, hold to fly"></canvas><div id="tip"></div>${practice?'<button class="exit" data-do="courses">Choose course</button>':''}</section>`)
  track=document.querySelector('#track');ctx=track.getContext('2d',{alpha:false});tip=document.querySelector('#tip')
  if(innerWidth<620)track.width=900
  scene=document.createElement('canvas');scene.width=1600;scene.height=540
  backdrop();cacheArt();resetPhysics();paused=false;if(flightOnly){x=level.flights[0][0]-level.unit;beat=x/level.unit}
  track.onpointerdown=e=>{e.preventDefault();input()}
- draw();tip.textContent='Tap or Space to start • '+(idx>=2?'Hold to rise in flight, release to dive':'Tap again to jump')
+ draw();tip.textContent=(!practice&&state.retry?total()+' pts left · Retry paid · ':'')+'Tap or Space to start • '+(idx>=2?'Hold to rise in flight, release to dive':'Tap again to jump')
 }
 window.addEventListener('keydown',e=>{
  if(!track?.isConnected||dialog.open||leave.open||e.target.tagName==='BUTTON')return
@@ -1157,16 +1202,7 @@ function cacheArt(){
   path(c,[-29,4,-35,-19,-10,1,34,1,21,21,-23,21],'#60e3ff',outline,3)
   c.translate(1,-6);c.scale(.8,.8)
  }
- // Tangerine pilot with a white muzzle and a single tilted ear.
- path(c,[-21,10,-21,-22,-8,-15,6,-15,18,-24,21,-6,21,12,14,19,-13,19],'#ffa632',outline,3.5)
- path(c,[-16,-15,-10,-10,-16,-8],'#ff6480')
- path(c,[15,-16,11,-10,16,-9],'#ff6480')
- for(let a of [-7,0,7])rect(c,'#e56b25',a,-13,3,a?5:8)
- path(c,[-17,11,-9,4,4,6,14,4,19,10,12,17,-12,17],'#fff6d6')
- for(let a of [-9,9]){rect(c,outline,a,-4,6,10);rect(c,'white',a+2,-3,2,3)}
- rect(c,'#ff6972',-16,5,6,3);rect(c,'#ff6972',14,5,4,3)
- path(c,[0,6,7,6,3,10],outline)
- c.strokeStyle=outline;c.lineWidth=1.8;c.beginPath();c.moveTo(-3,10);c.quadraticCurveTo(0,14,3,9);c.quadraticCurveTo(6,14,9,10);c.stroke()
+ turtle(c,0,0,44,0)
  if(flying)path(c,[-24,18,23,18,15,26,-20,26],'#2b91e6',outline,3)
 
  })
@@ -1199,6 +1235,18 @@ function cacheArt(){
  })}
  const bg=scene.getContext('2d')
  rect(bg,light+'0a',0,0,1600,540)
+}
+// The tip is the collision height. Both the column and trim stay behind the teeth.
+function drawBarrier(c,o,a,tip,base,edge){
+ const lower=o.sign===-1, join=tip+(lower?24:-24)
+ const count=o.k==='roof'?3:1,half=count===3?46:20
+ rect(c,base,a-half,lower?join:0,2*half,lower?540-join:join)
+ rect(c,edge,a-half,lower?join:join-4,2*half,4)
+ const width=2*half/count
+ for(let j=0;j<count;j++){
+  const left=a-half+j*width
+  path(c,[left,join,left+width/2,tip,left+width,join],'#ff285f','#fff',2)
+ }
 }
 function draw(){
  const c=ctx,w=track.width,X=w*.235,Y=446,u=49,[dark,mid,light,base,edge]=palettes[idx],px=a=>X+(a-x)*u,py=h=>Y-h*u
@@ -1236,13 +1284,8 @@ function draw(){
  path(c,[a-17,t-4,a,t-36,a+17,t-4],'#ff285f')
  path(c,[a,t-36,a+17,t-4,a,t-10],'#9f1648')
  }else{
- let up=o.sign===-1?-1:1,s=o.k==='roof'?46:20
- rect(c,base,a-s,up===1?0:t+up*24,2*s,up===1?t-23:520-t)
- for(let j=0;j<(s===46?3:1);j++){
- let q=a-s+j*2*s/3,b=q+(s===46?2*s/3:40)
- path(c,[q,t-up*24,(q+b)/2,t,b,t-up*24],'#ff285f','#fff',2)
- }
- rect(c,edge,a-s,t-up*29,s*2,4)
+ drawBarrier(c,o,a,t,base,edge)
+
  }
  }
  let goal=px(flightOnly?level.flights[0][1]:level.end*level.unit)
@@ -1263,19 +1306,53 @@ function draw(){
  c.font='20px Arc';c.fillStyle='white';c.textAlign='right';c.fillText(points()/10+'%',w-23,40)
  if(!playing){c.textAlign='center';c.font='30px Arc';c.shadowColor=dark;c.shadowBlur=8;c.fillText(flightOnly?'Flight practice':'Ready?',w/2,232);c.shadowBlur=0}
 }
-function finish(n,interrupted=false,reason=""){
- const right=state.picked===0
- state.runs.push({right,points:n});state.picked=null;state.active=false;save()
- show(`<section class="panel"><div class="kicker">Run ${state.runs.length} / 5</div><h2>${interrupted?'Run interrupted':n===1000?'Finish line!':reason+' · '+n/10+'%'}</h2><div class="row">Trivia <b>+${right?bonus:0}</b></div><div class="row">Run <b>+${n}</b></div><p>Total · ${total().toLocaleString()} pts</p></section>`)
- action(state.runs.length===5?'See results':'Next question',quiz)
+function bankRun(){
+ const {points,spent}=state.pending
+ state.runs.push({right:state.picked===0,points,spent})
+ state.picked=null;state.pending=null;state.retry=false;state.active=false;state.progress=0;save()
 }
+function buyRetry(){
+ const fee=retryFees[state.runs.length]
+ if(!canRetry())return
+ state.pending.spent+=fee
+ state.retry=true
+ save()
+ ready()
+}
+function showOffer(reason='Run ended'){
+ const i=state.runs.length,{points:best,spent,last}=state.pending
+ const fee=retryFees[i],balance=total(),need=(best+fee)/10+1
+ const warning=need<=100?'Reach '+need+'% to improve your total.':need===101?'Even 100% would only break even.':'Even 100% would cost you '+(best+fee-maximum)+' points overall.'
+ show(`<section class="panel decision">
+ <div class="kicker">Run ${i+1} / 5 · ${tracks[i]}</div>
+ <h2>${best===maximum?'Finish line!':reason+' · '+last/10+'%'}</h2>
+ <div class="row">Trivia <b>+${state.picked===0?bonus:0}</b></div>
+ <div class="row">Best run · ${best/10}% <b>+${best}</b></div>
+ ${spent?'<div class="row">Retries × '+spent/fee+' <b>−'+spent+'</b></div>':''}
+ <div class="row">Total <b>${balance.toLocaleString()} pts</b></div>
+ ${best===maximum?'':canRetry()?`<div class="stake"><strong>${fee} points at risk</strong>
+ <p>Pay now and keep your best distance. Only extra progress earns points.</p>
+ <b>${warning}</b>
+ <small>${balance-fee} pts left after paying · Retries available now · ${Math.floor(balance/fee)}</small></div>`:
+ '<p><small>Retry costs '+fee+' pts. You’re '+(fee-balance)+' short.</small></p>'}
+ <div class="decide"><button class="cta" id="keep">${i===4?'See results':'Next question'}</button>${canRetry()?'<button id="retry">Retry −'+fee+' pts</button>':''}</div></section>`)
+ document.querySelector('#keep').onclick=()=>{bankRun();quiz()}
+ if(canRetry())document.querySelector('#retry').onclick=buyRetry
+}
+function finish(n,interrupted=false,reason='Run ended'){
+ const prev=state.pending
+ state.pending={points:Math.max(prev?.points||0,n),spent:prev?.spent||0,last:n}
+ state.retry=false;state.active=false;state.progress=0;save()
+ showOffer(interrupted?'Run interrupted':reason)
+}
+
 function results(){
  let correct=state.runs.filter(a=>a.right).length
- show(`<section class="panel"><div class="kicker">${dev?'Test results':'Daily results'}</div><h2><b>${total().toLocaleString()}</b> / 6,000</h2><small>${dateLabel} · ${correct}/5 correct</small>${state.runs.map((a,i)=>`<div class="row">#${i+1} ${a.right?'✓':'×'} <progress max="1000" value="${a.points}"></progress> ${a.points/10}% <b>${a.points+(a.right?bonus:0)} pts</b></div>`).join('')}<p>${dev?"Daily score unchanged.":"Come back tomorrow for a new rush."}</p>${testLink}</section>`)
+ show(`<section class="panel"><div class="kicker">${dev?'Test results':'Daily results'}</div><h2><b>${total().toLocaleString()}</b> / 6,000</h2><small>${dateLabel} · ${correct}/5 correct</small>${state.runs.map((a,i)=>`<div class="row">#${i+1} ${a.right?'✓':'×'} <progress max="1000" value="${a.points}"></progress> ${a.points/10}% <b>${netRun(a)} pts</b></div>`).join('')}${state.runs.some(r=>r.spent)?' <p><small>Best runs shown · Includes −'+state.runs.reduce((s,r)=>s+(r.spent||0),0)+' pts in retry fees</small></p>':''}<p>${dev?"Daily score unchanged.":"Come back tomorrow for a new rush."}</p>${testLink}</section>`)
  if(dev)return action('Play again',()=>location.reload())
  main.firstElementChild.insertAdjacentHTML('beforeend','<div class="scoreLinks"><button data-do="week">Your week</button> <button data-do="dailyCard">Save scorecard</button></div>')
  action('Copy results',async e=>{
- const msg=['Trivia Rush • '+dateLabel,total()+' / 6,000 pts',correct+'/5 correct',...state.runs.map(a=>(a.right?'🟩':'🟥')+' '+a.points/10+'%'),'Can you beat my score? https://triviarush.mythiccorgi1025.chatgpt.site'].join('\n')
+ const msg=['Trivia Rush • '+dateLabel,total()+' / 6,000 pts',correct+'/5 correct',...state.runs.map(a=>(a.right?'🟩':'🟥')+' '+a.points/10+'%'+(a.spent?' (−'+a.spent+' pts)':'')),'Can you beat my score? https://triviarush.mythiccorgi1025.chatgpt.site'].join('\n')
  const btn=e.currentTarget
  try{await navigator.clipboard.writeText(msg);btn.textContent='Copied!'}catch{const area=document.createElement('textarea');btn.replaceWith(area);area.value=msg;area.select()}
  })

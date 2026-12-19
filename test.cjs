@@ -76,3 +76,36 @@ vm.runInNewContext(questions + `
  assert(!validOrders(Array(5).fill([0,0,2,3])))
  console.log('Correct positions in 50,000 questions (A/B/C/D)',counts)
 `,{assert,console})
+
+const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
+vm.runInNewContext(physics + section('function drawBarrier(', 'function draw()') + `
+ for(let i=0;i<5;i++)for(let w=0;w<52;w++){
+  for(const o of course(i,20801+w*7).danger){
+   if(o.k!=='gate'&&o.k!=='roof')continue
+   const tip=446-o.h*49,lower=o.sign===-1
+   const join=tip+(lower?24:-24)
+   let teeth=0
+   function rect(c,color,x,y,w,h){
+    assert(Math.abs((lower?y:y+h)-join)<1e-6)
+   }
+   function path(c,v){
+    assert.equal(v[1],join);assert.equal(v[3],tip);assert.equal(v[5],join);teeth++
+   }
+   drawBarrier(null,o,300,tip,'base','edge')
+   assert.equal(teeth,o.k==='roof'?3:1)
+  }
+ }
+`,{assert})
+vm.runInNewContext(section('const retryFees=', 'function readGame(')+
+ section('const total=', 'const backHome=')+section('function bankRun(', 'function showOffer(')+
+ section('function finish(', 'function results(')+`
+ const bonus=200,state={picked:0,runs:[]},maximum=1000
+ function save(){} function ready(){} function showOffer(){}
+ finish(800);assert.equal(total(),1000)
+ buyRetry();buyRetry();assert.equal(total(),500)
+ finish(800);buyRetry();assert.equal(total(),0)
+ finish(300);assert(!canRetry());bankRun();assert.equal(total(),0)
+ state.picked=0;finish(500);buyRetry();finish(1000)
+ assert.equal(total(),750);assert(!canRetry())
+`,{assert})
+console.log('Passed barrier alignment and paid retry checks')
