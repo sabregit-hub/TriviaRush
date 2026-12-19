@@ -1,0 +1,25 @@
+# Trivia Rush
+
+Open **index.html** in a modern browser. Everything needed to play is in the file, including the fonts, drawings, question bank and audio synthesis. No install or build step is required.
+
+## Playing
+
+Answer five questions and take one run per question. Correct answers earn 200 points. Each whole percent of progress earns 10 points. The daily maximum is 6,000. Results are stored locally in the current browser. Practice runs never change the daily score.
+
+Tap, click or press Space to start. Press again to jump. From course three onwards, the flight portals switch to hold-to-rise and release-to-dive controls. Landings, falls and collisions are determined by geometry. The music sets the pace without judging input timing.
+
+| Course | Music | BPM |
+|---|---|---:|
+| Citrus Coast | Melodic techno | 128 |
+| Night Market | Acid techno | 138 |
+| Deep Signal | Hard techno | 150 |
+| Iron Cathedral | Hardstyle | 165 |
+| Event Horizon | Frenchcore | 200 |
+
+## Editing and testing
+
+The HTML file is the source. Look for bank for the 100 questions, charts for the obstacle sequences, step for collision physics, schedule for music and draw for the playfield. Each question lists its correct answer first. Choices are shuffled for display.
+
+Run `node test.cjs` to check the courses with simulated inputs and verify that an idle runner crashes. The simulation checks reachability, not human difficulty. The five authored courses repeat each day. Questions rotate in a shuffled 20-day cycle.
+
+The Bungee and Space Grotesk font licenses are embedded at the end of index.html.
