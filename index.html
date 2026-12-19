@@ -76,11 +76,16 @@ main.quiz{background:radial-gradient(ellipse at 72% 38%,#382078,transparent 59%)
 .quiz footer{text-align:center;margin:23px 0 4px}.quiz .cta{display:flex;margin:14px auto}
 @media(max-width:650px){.quiz article{padding:14px;border-radius:22px}.deck{gap:8px}.onair,.readout{font-size:13px;padding:6px 8px}.quiz .monitor{padding:18px 12px;margin:12px 0 15px}.quiz .headline{margin:0 0 14px}.quiz .headline svg{width:21%}.quiz .meta{font-size:12px}.quiz h2{font-size:22px}.quiz .answers{gap:12px}.quiz .answers button{padding:9px 13px;font-size:17px}.quiz footer{font-size:14px}}
 @media(max-height:540px){.quiz .monitor{padding:12px}.quiz .headline{margin:0 0 6px}.quiz h2{margin:6px 0;font-size:23px}}
-#game .stats{font-family:Space}.choice{gap:8px;align-items:center;text-align:left}.choice small{text-align:right}.choice{font-size:15px}</style>
+#game .stats{font-family:Space}.choice{gap:8px;align-items:center;text-align:left}.choice small{text-align:right}.choice{font-size:15px}.testbar{position:fixed;bottom:5px;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;background:#100b29;border:1px solid #916be1;border-radius:8px;padding:6px 14px;font:13px Space;color:#ffc953}
+.testbar a,.devLink{color:#e8ddff}.devLink{display:block;margin-top:8px;font:14px Space;text-shadow:0 2px 3px #000}
+body:has(.testbar) main{padding-bottom:54px}
+.flightPick{margin:0 0 16px;padding:8px;font-size:15px}
+@media(max-height:540px){body:has(.testbar) #game{width:min(100%,119vh)}}
+</style>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header><div class="brand"><svg width="25" height="32" viewBox="0 0 24 30"><path fill="#ffdf49" d="M10 0H23L14 11H23L3 30L9 17H1Z"/></svg><div>Trivia <b>Rush</b></div></div>
 <button id="help" aria-label="How to play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v1m0 2v2"/></svg><span>How to play</span></button><button id="sound" aria-label="Toggle sound"></button></header>
-<main></main><dialog><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Right or wrong, you always get one run.</p><p>Tap, click or press Space to jump. In flight, hold to rise and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. A new challenge starts at local midnight.</p><button class="cta" onclick="this.closest('dialog').close()">Got it</button></dialog>
+<main></main><dialog><h2>How to play</h2><p>Five questions. Each correct answer earns <b>200 points</b>. Right or wrong, you always get one run.</p><p>Tap, click or press Space to jump. Hold to keep jumping on landing. In flight, use short taps to stay level, hold to climb and release to dive. Only collisions and falls end your run early. Each 1% earns <b>10 points</b>.</p><p>Score up to <b>6,000 points</b> each day. A new challenge starts at local midnight.</p><button class="cta" onclick="this.closest('dialog').close()">Got it</button></dialog>
 <script>
 'use strict'
 function random(seed){
@@ -278,10 +283,12 @@ function question(i){
  return {title,choices:shuffle([0,1,2,3],random(day*911+i)),options}
 }
 
+const dev=new URLSearchParams(location.search).get('dev')==='1'
+const testLink=location.protocol==='file:'&&!dev?'<a class="devLink" href="?dev=1">Developer replay</a>':''
 const key='triviaRush1-'+day, bonus=200, maximum=1000
 let state={runs:[],picked:null,active:false,mixed:true},audio,muted=false,playing=false,paused=false
-try{state=JSON.parse(localStorage.getItem(key))||state;muted=localStorage.getItem('quiet')==='yes'}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
+try{if(!dev)state=JSON.parse(localStorage.getItem(key))||state;muted=localStorage.getItem('quiet')==='yes'}catch{}
+function save(){if(dev)return;try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
 const help=document.querySelector('#help'),dialog=document.querySelector('dialog'),sound=document.querySelector('#sound')
 function tone(freq,len=.12){
  if(muted||!window.AudioContext)return
@@ -302,16 +309,16 @@ help.onclick=()=>{pause();dialog.showModal()}
 const total=()=>state.runs.reduce((n,a)=>n+a.points+(a.right?bonus:0),0)+(state.picked===0?bonus:0)
 function show(content,home=false){
  main.className=home?'home':''
- main.innerHTML=content;background();window.scrollTo(0,0)
+ main.innerHTML=content+(dev?'<div class="testbar">TEST MODE　<a href="?dev=1">Restart</a>　<a href="index.html">Exit</a></div>':'');background();window.scrollTo(0,0)
 }
 function action(label,fn){
  const btn=document.createElement('button');btn.className='cta';btn.textContent=label;btn.onclick=fn
  main.firstElementChild.appendChild(btn)
 }
 function home(){
- show(`<section><div class="kicker">Daily challenge</div><h1>Trivia<span>Rush</span></h1>
+ show(`<section><div class="kicker">${dev?'Developer replay':'Daily challenge'}</div><h1>Trivia<span>Rush</span></h1>
  <p>5 questions. 5 runs. One daily score.</p>
- <button class="cta" id="play"><svg width="18" height="20" viewBox="0 0 18 20"><path fill="currentColor" d="M1 1L17 10L1 19Z"/></svg>${state.runs.length===5?'View results':state.runs.length||state.picked!==null?'Continue':'Play today'}</button><div><button class="practice" onclick="practiceMenu()">♫　Rush practice</button></div><div class="date">${dateLabel}</div></section>`,true)
+ <button class="cta" id="play"><svg width="18" height="20" viewBox="0 0 18 20"><path fill="currentColor" d="M1 1L17 10L1 19Z"/></svg>${state.runs.length===5?'View results':state.runs.length||state.picked!==null?'Continue':dev?'Start test':'Play today'}</button><div><button class="practice" onclick="practiceMenu()">♫　Rush practice</button></div><div class="date">${dateLabel}</div>${testLink}</section>`,true)
  document.querySelector('#play').onclick=()=>{tone(490);quiz()}
 }
 function stats(){return `<div class="stats"><span>Round ${state.runs.length+1} / 5</span><b>${total().toLocaleString()} pts</b></div>`}
@@ -352,26 +359,27 @@ function quiz(){
 const tracks=['Citrus Coast','Night Market','Deep Signal','Iron Cathedral','Event Horizon']
 const genres=['Melodic techno','Acid techno','Hard techno','Hardstyle','Frenchcore'],bpm=[128,138,150,165,200]
 const charts=[
-'1...1...1..G...1...U...D..1...G..2...1...',
-'1.2..U.G.D..2.1..S..U.U.D.D..2.G.2..S.1.G.2..',
+'1..2..G.1.U.G.D..S.2G.1..UUDD.2..S.G2.2..',
+'2.G.S.UUGDD.2S.3.GT.2.UUDD.S2.G.3T.2S.GUUDD.3.G2.',
+
 '2.G.UUDD..S.2..F..U.G.D.2S..UUDD.G.S.2G.2..',
 '2SUUDD.3.GT.2S.UUGDD..F..3T.SG.UUDD.TT3..S2.G3.SUUDD.',
 '3TUUDD.SG3.TT.UUGDD.3S.TG.F..TT3.SUUDD.G3S.TUUDD.F..3TGS.UUGDD.3S3.'
 ]
-let practice=false,idx=0,track,ctx,scene,level,tip,beat,origin,frame,nextNote,bus,colour
-let x,y,v,grounded,queue,held,flying,spin,jumps,trail,started,dead
+let flightOnly=false,landing=0,launchY=0,airTime=0,rollLength=0,practice=false,idx=0,track,ctx,scene,level,tip,beat,origin,frame,nextNote,bus,colour
+let x,y,v,grounded,queue,held,flying,spin,jumps,trail,dead
 function practiceMenu(){
- practice=true
- show('<section class="panel"><div class="kicker">Rush practice</div><p>Unlimited runs · Daily score unaffected</p>'+tracks.map((t,i)=>`<button class="choice" onclick="idx=${i};ready()">${i+1}　${t}<small>${bpm[i]} BPM ▶</small></button>`).join('')+'<button onclick="practice=false;home()">Back home</button></section>')
+ practice=true;flightOnly=false
+ show('<section class="panel"><div class="kicker">Rush practice</div><p>Unlimited runs · Daily score unaffected</p>'+tracks.map((t,i)=>`<button class="choice" onclick="idx=${i};ready()">${i+1}　${t}<small>${bpm[i]} BPM ▶</small></button>`).join('')+'<div>'+[2,3,4].map(i=>`<button class="flightPick" onclick="flightOnly=true;idx=${i};ready()">Flight 0${i+1}</button>`).join(' ')+'</div><button onclick="practice=false;home()">Back home</button></section>')
 }
 function course(i){
- let floors=[],danger=[],flights=[],targets=[],h=0,l=-10,d=4,unit=[4,4.5,4.8,5.05,4.95][i]
+ let floors=[],danger=[],flights=[],targets=[],h=0,l=-10,d=4,unit=[4.94,5.02,5.08,5.05,4.95][i]
  for(let k of charts[i]){
  let a=d*unit
  if(k==='F'){
  let end=a+unit*(i===4?10:12)
  flights.push([a,end])
- let route=[[3,5,3,2,4,3],[3,5,2,4.5,2,4,3],[5,2,5,2,4.6,2,5,3]][i-2]
+ let route=[[3,5,3,2,4,3],[3,5,2,4.5,2,4,3],[4.4,2.2,4.8,2.2,4.6,2.2,4.8,3]][i-2]
  route.forEach((z,j)=>{
  let p=a+6+j*(end-a-10)/(route.length-1),gap=[0,0,2.32,1.86,1.58][i]
  for(let sign of [-1,1])danger.push({k:'gate',a:p,h:z+sign*gap,sign})
@@ -385,7 +393,7 @@ function course(i){
  l=a+(k==='T'?4.06:dy===1?3.02:3.43);h+=dy
  }else if(k==='S')danger.push({k,a:a+2.22,h:h+.69})
  else for(let m=0;m<+k;m++)danger.push({k:'spike',a:a+2.22+(m-(+k-1)/2)*.98,h})
- if(i>=2&&k!=='D'&&d%3!==0)danger.push({k:'roof',a:a+2.22,h:h+(dy?4.45:3.85)+(4-i)*.32})
+ if(i>=1&&k!=='D'&&d%3!==0)danger.push({k:'roof',a:a+2.22,h:h+(dy?4.45:3.85)+(4-i)*.32})
  }
  d++
  }
@@ -395,30 +403,56 @@ function course(i){
 function nowTime(){return audio?audio.currentTime:performance.now()/1000}
 function silence(){if(bus){bus.disconnect();bus=null}}
 function resetPhysics(){
- x=y=v=spin=jumps=queue=beat=0;grounded=true;held=flying=started=dead=false;trail=[]
+ landing=launchY=airTime=rollLength=x=y=v=spin=jumps=queue=beat=0;grounded=true;held=flying=dead=false;trail=[]
 }
 function step(dx){
  x+=dx
- let sky=level.flights.some(([a,b])=>x>=a&&x<b)
- if(sky!==flying){
- flying=sky;y=sky?2.9:y;v=0;grounded=false;spin=0;queue=0;started=false
+const sector=level.flights.find(([a,b])=>x>=a&&x<b)
+ const wasGrounded=grounded
+ landing=Math.max(0,landing-dx/(level.unit/level.spb))
+ if(!!sector!==flying){
+  flying=!!sector;launchY=y;grounded=false;queue=spin=v=airTime=rollLength=0
  }
  if(flying){
- if(held)started=true
- y+=started?(held?.84:-.84)*dx:0
- if(y<0||y>7.12)return 'Hull impact'
+  const ramp=(x-sector[0])/3.5
+  if(ramp<1){
+   y=launchY+(2.9-launchY)*ramp*ramp*(3-2*ramp)
+   spin=-Math.atan((2.9-launchY)*6*ramp*(1-ramp)/3.5)
+  }else{
+   // Acceleration, braking and terminal speed are in playfield units.
+   const thrust=held?1:-1,accel=thrust*v<0?.58:.37
+   const next=Math.max(-.92,Math.min(.92,v+dx*(accel*thrust-.12*v)))
+   y+=(v+next)*dx*.5;v=next
+   spin+=(-Math.atan(v)-spin)*(1-Math.exp(-dx*2.6))
+  }
+  if(y<0||y>7.12)return 'Hull impact'
  }else{
- if(grounded&&queue>0){v=2.04;queue=0;grounded=false;jumps++}
- queue-=dx
- let old=y
- y+=v*dx-.455*dx*dx;v-=.91*dx;grounded=false
- for(let [l,r,h] of level.floors){
- if(x+.31<=l||x-.31>=r)continue
- if(old>=h-.00001&&y<=h){y=h;v=0;grounded=true}
- else if(y<h-.001)return 'Wall hit'
- }
- spin=grounded?0:spin+Math.PI*dx/4.48
- if(y<-.88)return 'Fell through'
+  if(grounded&&(queue>0||held)){
+   v=2.04;queue=0;grounded=false;jumps++;landing=0;airTime=0
+   // Predict contact solely to finish the visual roll at the landing surface.
+   rollLength=4.48
+   for(const [l,r,h] of level.floors){
+    const disc=v*v+1.82*(y-h)
+    if(disc<0)continue
+    const length=(v+Math.sqrt(disc))/.91
+    if(x+length>=l-.31&&x+length<=r+.31){rollLength=length;break}
+   }
+  }
+  queue-=dx
+  const old=y
+  y+=v*dx-.455*dx*dx;v-=.91*dx;grounded=false
+  for(let [l,r,h] of level.floors){
+   if(x+.31<=l||x-.31>=r)continue
+   if(old>=h-.00001&&y<=h){y=h;v=0;grounded=true}
+   else if(y<h-.001)return 'Wall hit'
+  }
+  if(grounded){
+   if(!wasGrounded)landing=.15
+   spin=rollLength=airTime=0
+  }else if(rollLength){
+   airTime+=dx;spin=Math.min(1,airTime/rollLength)*Math.PI*2
+  }else spin*=Math.exp(-dx*3)
+  if(y<-.88)return 'Fell through'
  }
  for(let t of level.danger){
  let dist=Math.abs(t.a-x)
@@ -432,7 +466,7 @@ function step(dx){
  }else if(dist<.76&&y<t.h+.89-Math.max(0,dist-.31)*2)return 'Spike hit'
  }
 }
-function points(){return Math.min(100,Math.floor(x/(level.end*level.unit)*100))*10}
+function points(){if(flightOnly)return Math.max(0,Math.min(100,Math.floor(100*(x-level.flights[0][0])/(level.flights[0][1]-level.flights[0][0]))))*10;return Math.min(100,Math.floor(x/(level.end*level.unit)*100))*10}
 function loop(){
  if(paused||!playing)return
  let goal=Math.max(0,(nowTime()-origin)/level.spb)*level.unit
@@ -441,9 +475,9 @@ function loop(){
  let fail
  while(x<goal&&!fail){fail=step(Math.min(.035,goal-x))}
  beat=x/level.unit
- trail.unshift([x,y]);trail.length=Math.min(24,trail.length)
+ trail.unshift([x,y]);while(trail.length>2&&x-trail[trail.length-2][0]>3.4)trail.pop()
  draw()
- if(fail||beat>=level.end){
+ if(fail||beat>=level.end||(flightOnly&&x>=level.flights[0][1])){
  dead=true;playing=false;silence();tone(fail?96:900,.35)
  setTimeout(()=>{if(dead)endRun(!fail,fail||'Finish line!')},320);return
  }
@@ -468,7 +502,10 @@ let kit
 function music(){
  silence()
  if(!audio)return
- bus=audio.createGain();bus.gain.value=muted?0:.65;bus.connect(audio.destination)
+ bus=audio.createGain();bus.gain.value=muted?0:.65;const low=audio.createBiquadFilter(),limiter=audio.createDynamicsCompressor()
+ low.type='lowshelf';low.frequency.value=125;low.gain.value=-4
+ limiter.threshold.value=-13;limiter.ratio.value=4;limiter.attack.value=.004;limiter.release.value=.11
+ bus.connect(low).connect(limiter).connect(audio.destination)
  nextNote=Math.max(0,Math.ceil(beat*4-.001))
  const S=audio.sampleRate,rand=random(417),tau=2*Math.PI
  function sample(seconds,fn){
@@ -476,14 +513,26 @@ function music(){
  for(let j=0;j<data.length;j++)data[j]=fn(j/S,j)
  return buf
  }
- let phase=0,n0=0
+ let phase=0,n0=0,previous=0
  kit=[
  sample(level.spb*.99,t=>{
- let f=[53,49,45,51,57][idx]+195*Math.exp(-t*48)
+ if(idx>=3){
+  // Pitched hardstyle tail or a short Frenchcore punch with a separate offbeat.
+  const fast=idx===4,b=t/level.spb
+  phase+=tau*((fast?74:65.41)+(fast?370:265)*Math.exp(-t*(fast?95:60)))/S
+  const sine=Math.sin(phase),snap=Math.exp(-t*47)
+  const raw=Math.tanh(3.6*sine+2.4*Math.sin(phase*2+.6*sine)+1.6*Math.sin(phase*4))
+  previous+=(raw-previous)*.024
+  const crunch=raw-previous
+  const attack=(snap*(rand()-.5)*.5+Math.sin(phase*1.04)*Math.exp(-t*19))*.68
+  const tail=fast?Math.exp(-b*9):Math.min(1,b*7)*(1-b**3)*.72
+  return (attack+tail*(crunch+.18*sine))*Math.min(1,t*600,(.99-b)*35)
+ }
+ let f=[53,49,45][idx]+195*Math.exp(-t*48)
  phase+=tau*f/S
  let wave=Math.sin(phase)+.24*Math.sin(phase*2.02)+.08*Math.sin(phase*5)
- if(idx>=3)wave+=.38*Math.sin(phase*3+3*Math.sin(phase*2))*(1-Math.exp(-t*25))
- return Math.tanh(wave*[1.25,1.7,2.9,4.3,5][idx])*Math.exp(-t*[13,11,9,6,7][idx])*Math.min(1,(level.spb*.99-t)*100)
+
+ return Math.tanh(wave*[1.25,1.7,2.9][idx])*Math.exp(-t*[13,11,9][idx])*Math.min(1,(level.spb*.99-t)*100)
  }),
  sample(.18,t=>{let n=rand()-.5,out=n-n0;n0=n;return out*Math.exp(-t*26)}),
  sample(.24,t=>(rand()-.5)*Math.exp(-t*16)*(t<.04?1+Math.sin(410*t):.95)+.22*Math.sin(tau*182*t)*Math.exp(-t*25)),
@@ -498,7 +547,7 @@ function synth(t,hz,len,amp,wave,cut=1800,detune=0){
  const osc=audio.createOscillator(),env=audio.createGain(),lp=audio.createBiquadFilter()
  osc.type=wave;osc.frequency.value=hz;osc.detune.value=detune
  lp.frequency.setValueAtTime(cut,t);lp.frequency.exponentialRampToValueAtTime(Math.max(95,cut*.17),t+len)
- lp.Q.value=idx===1?7:1.35
+ lp.Q.value=idx===1?4:1.35
  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(amp,t+.009)
  env.gain.exponentialRampToValueAtTime(.0001,t+len)
  osc.connect(lp).connect(env).connect(bus);osc.start(t);osc.stop(t+len)
@@ -510,6 +559,74 @@ const melodies=[
  [12,null,null,19,22,null,24,null,22,null,null,19,17,null,15,null],
  [12,19,24,19,15,null,19,15,10,17,22,17,14,17,19,null]
 ]
+// Lead events are [sixteenth, semitone above C5, duration in sixteenths].
+const anthem=[
+ [[0,3,5],[6,7,2],[8,10,5],[14,7,2]],
+ [[0,8,6],[6,7,2],[8,3,4],[12,0,4]],
+ [[0,3,3],[3,5,3],[6,7,6],[12,12,4]],
+ [[0,10,6],[6,7,2],[8,5,4],[12,2,3]]
+]
+const sprint=[
+ [12,7,3,7,12,14,15,19],[17,15,12,8,5,8,12,15],
+ [10,5,2,5,10,12,14,17],[15,14,12,7,3,7,10,7]
+]
+function rave(n,t,s,bar,j){
+ const tick=s/4,part=bar%4,q=j%4,hz=k=>523.25*2**(k/12)
+ if(idx===3){
+  // Two-bar lift, snare build, pitched drop, half-time break and reprise.
+  const root=[0,-4,3,-2][part],build=bar===2||bar===10,rest=bar===0||bar===9
+  if(build){
+   if(j===0)drum(3,t,.25,.8/(s*4))
+   if(j%2===0||j>=10)drum(2,t,.12+.017*j,1+j*.032)
+  }else if(!rest){
+   if(q===0&&!(part===3&&j===12))drum(0,t,.59,2**(root/12))
+   if(part===3&&j===12)for(let k=0;k<3;k++)drum(0,t+k*s/3,.33,1.25+.2*k)
+   if(j===4||j===12)drum(2,t,.39)
+   if(q===2)drum(1,t,.21,.78)
+  }
+  if(j===0||j===8){
+   for(let k of [0,7,12])synth(t,hz(root+k-24),2.7*s,.078,'sawtooth',1800)
+  }
+  const event=anthem[part].find(a=>a[0]===j)
+  if(!event||build&&j>9)return
+  const f=hz(event[1]),len=tick*event[2]
+  // Detuned sustained lead with a lower octave and dotted echo.
+  for(let cents of [-19,-8,0,8,19]){
+   const o=audio.createOscillator(),g=audio.createGain(),p=audio.createStereoPanner()
+   o.type='sawtooth';o.frequency.value=f;o.detune.value=cents;p.pan.value=cents/23
+   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(rest?.026:.048,t+.016)
+   g.gain.linearRampToValueAtTime(.029,t+len*.82);g.gain.exponentialRampToValueAtTime(.0001,t+len+.06)
+   o.connect(g).connect(p).connect(bus);o.start(t);o.stop(t+len+.07)
+  }
+  synth(t,f/2,len*1.8,.134,'sawtooth',3100);voice(t+tick*3,f,len,.065,'triangle')
+ }else{
+  // Frenchcore alternates clipped downbeats with a rolling, pitched offbeat.
+  const root=[0,-7,-2,-9][part],breakdown=bar===4||bar===12,fill=part===3&&j>=12
+  if(!breakdown){
+   if(q===0&&!fill)drum(0,t,.61)
+   if(q===2&&!fill){
+    synth(t,hz(root-30),s*.8,.255,'sawtooth',1450)
+    voice(t,hz(root-18),s*.32,.091,'square',hz(root-30))
+    drum(1,t,.24,1.06)
+   }
+   if(fill)drum(j%2?2:0,t,.36,1.15+(j-12)*.24)
+   if(j===4||j===12)drum(2,t,.30,1.3)
+   if(j%2&&bar>5)drum(1,t,.078,1.7)
+  }else if(j===0)drum(3,t,.21,.8/(s*4))
+  if(j%2===0){
+   const k=sprint[part][j/2],f=hz(k-12)
+   if(bar<2||breakdown||bar%8>=5){
+    voice(t,f,s*1.7,.19,'triangle')
+    voice(t,f*3,s*.39,.046,'sine')
+    voice(t+s*.75,f*1.5,s,.045,'sine')
+   }else if(j%4===0||j===6||j===14){
+    synth(t,f,s*.91,.14,'square',4100)
+    synth(t,f*1.5,s*.69,.104,'sawtooth',3900,9)
+   }
+  }
+ }
+}
+
 function schedule(){
  if(!bus)return
  const s=level.spb
@@ -517,15 +634,16 @@ function schedule(){
  let n=nextNote++,b=n/4,t=origin+b*s
  if(t<nowTime()-.03)continue
  let bar=Math.floor(n/16),j=n%16,section=bar%8
+ if(idx>=3){rave(n,t,s,bar,j);continue}
  let root=[[0,-4,3,-2],[0,0,3,-2],[0,1,0,-5],[0,-4,-2,-5],[0,-2,-4,-5]][idx][bar%4]
  let hz=k=>[55,49,46.25,51.91,55][idx]*2**((k+root)/12)
  const build=section===3,drop=section>=4,breakdown=bar===8||bar===9
  if(j===12&&build)drum(3,t,.24,.8/s)
- if(n%4===0&&!breakdown&&(!build||j<12))drum(0,t,.82,idx>=3?2**(root/12):1)
+ if(n%4===0&&!breakdown&&(!build||j<12))drum(0,t,[.5,.49,.54][idx])
  if(j===4||j===12||build&&j>=10)drum(2,t,.32,idx===4?1.32:1)
  if(n%4===2||idx===2&&n%2||drop&&j>12)drum(1,t,n%4===2?.25:.10,n%4===2?.86:1.6)
  if(!breakdown&&(n%4===2||idx===2&&j%4!==0||idx===4&&j%4===3))
- synth(t,hz(0),s*.61,.30,idx===0?'triangle':'sawtooth',idx===4?1040:470)
+ synth(t,hz(0),s*.61,.145,idx===0?'triangle':'sawtooth',idx===4?1040:470)
  if(j===0&&(idx===0||breakdown||idx===3))for(let k of [12,19,27])synth(t,hz(k),s*4,.105,'sawtooth',850)
  let k=melodies[idx][j]
  if(k==null||build&&j>11)continue
@@ -534,12 +652,9 @@ function schedule(){
  voice(t+s*.75,hz(k+12),s,.047,'sine')
  }else if(idx===1)synth(t,hz(k+12),s*.59,.12,'sawtooth',690+1750*(1+Math.sin(b*.58)))
  else if(idx===2){
- synth(t,hz(k+12),s*.52,.16,'square',drop?2350:700)
+ synth(t,hz(k+12),s*.52,.16,'square',drop?2950:990)
  if(j===0||j===10)voice(t,hz(36),s*.8,.10,'triangle',hz(8))
- }else{
- let f=hz(k+(drop?12:0))
- for(let c of [-12,0,12])synth(t,f,s*(idx===3?1.15:.55),.105,'sawtooth',drop?5100:2150,c)
- if(j%4===0)voice(t+s*.5,f*.5,s*.91,.11,'triangle')
+
  }
  }
 }
@@ -575,7 +690,7 @@ function ready(){
  track=document.querySelector('#track');ctx=track.getContext('2d');tip=document.querySelector('#tip')
  if(innerWidth<620)track.width=900
  scene=document.createElement('canvas');scene.width=1600;scene.height=540
- backdrop();resetPhysics();paused=false
+ backdrop();resetPhysics();paused=false;if(flightOnly){x=level.flights[0][0]-level.unit;beat=x/level.unit}
  track.onpointerdown=e=>{e.preventDefault();input()}
  draw();tip.textContent='Tap or Space to start • '+(idx>=2?'Hold to rise in flight, release to dive':'Tap again to jump')
 }
@@ -740,21 +855,39 @@ function draw(){
  }
  let goal=px(level.end*level.unit)
  if(goal<w+45)for(let j=0;j<18;j++)for(let k=0;k<2;k++)rect(c,(j+k)%2?'white':dark,goal+20*k,86+j*20,20,20)
- for(let j=1;j<trail.length;j++){
- let [a,h]=trail[j]
- c.globalAlpha=(1-j/trail.length)*.85
- circle(c,px(a),py(h)-20,13-j*.5,j<6?'#fff4a2':'#ff6f49')
+const ribbon=['#ff4d83','#ffa448','#ffeb65','#64fdbc','#45bdff','#aa80ff']
+ c.save()
+ for(let j=0;j<ribbon.length;j++){
+  let g=c.createLinearGradient(X-158,0,X,0)
+  g.addColorStop(0,ribbon[j]+'00');g.addColorStop(1,ribbon[j])
+  c.beginPath();c.moveTo(X,py(y)-33+j*5)
+  for(let [a,h] of trail)c.lineTo(px(a),py(h)-33+j*5+2*Math.sin(a*2))
+  c.lineWidth=5.6;c.lineJoin='round';c.strokeStyle=g;c.stroke()
  }
- c.globalAlpha=1
- c.save();c.translate(X,py(y)-20);c.rotate(flying?(held?-.39:.39):spin)
- if(flying)path(c,[-33,-10,-46,-25,41,0,-46,25,-33,10],'#f94956','white',3)
- path(c,[-21,-21,12,-21,21,-12,21,21,-12,21,-21,12],'#ffde43','#100824',4)
- path(c,[-17,-12,20,-12,20,7,-11,7,-17,1],'#140f2c')
- rect(c,'white',-5,-8,6,12);rect(c,'white',10,-8,6,12)
- path(c,[-12,11,16,11,10,16,-8,16],'#f77e30');c.restore()
+ c.translate(X,py(y))
+ const bounce=landing>0?.17*Math.sin((.15-landing)*33)*(landing/.15):0
+ c.scale(1+bounce,1-bounce);c.translate(0,-20);c.rotate(spin)
+ const outline='#160f34'
+ if(flying){
+  path(c,[-31,0,-49,-10,-42,2,-50,10,-27,10],'#fff480','#ff9940',3)
+  path(c,[-29,4,-35,-19,-10,1,34,1,21,21,-23,21],'#60e3ff',outline,3)
+  c.translate(1,-6);c.scale(.8,.8)
+ }
+ // Tangerine pilot with a white muzzle and a single tilted ear.
+ path(c,[-21,10,-21,-22,-8,-15,6,-15,18,-24,21,-6,21,12,14,19,-13,19],'#ffa632',outline,3.5)
+ path(c,[-16,-15,-10,-10,-16,-8],'#ff6480')
+ path(c,[15,-16,11,-10,16,-9],'#ff6480')
+ for(let a of [-7,0,7])rect(c,'#e56b25',a,-13,3,a?5:8)
+ path(c,[-17,11,-9,4,4,6,14,4,19,10,12,17,-12,17],'#fff6d6')
+ for(let a of [-9,9]){rect(c,outline,a,-4,6,10);rect(c,'white',a+2,-3,2,3)}
+ rect(c,'#ff6972',-16,5,6,3);rect(c,'#ff6972',14,5,4,3)
+ path(c,[0,6,7,6,3,10],outline)
+ c.strokeStyle=outline;c.lineWidth=1.8;c.beginPath();c.moveTo(-3,10);c.quadraticCurveTo(0,14,3,9);c.quadraticCurveTo(6,14,9,10);c.stroke()
+ if(flying)path(c,[-24,18,23,18,15,26,-20,26],'#2b91e6',outline,3)
+ c.restore()
  rect(c,'#080920',30,25,w-140,14);rect(c,edge,33,28,(w-146)*points()/1000,8)
  c.font='20px Arc';c.fillStyle='white';c.textAlign='right';c.fillText(points()/10+'%',w-23,40)
- if(!playing){c.textAlign='center';c.font='30px Arc';c.shadowColor=dark;c.shadowBlur=8;c.fillText('Ready?',w/2,232);c.shadowBlur=0}
+ if(!playing){c.textAlign='center';c.font='30px Arc';c.shadowColor=dark;c.shadowBlur=8;c.fillText(flightOnly?'Flight practice':'Ready?',w/2,232);c.shadowBlur=0}
 }
 function finish(n,interrupted=false,reason=""){
  const right=state.picked===0
@@ -764,7 +897,8 @@ function finish(n,interrupted=false,reason=""){
 }
 function results(){
  let correct=state.runs.filter(a=>a.right).length
- show(`<section class="panel"><div class="kicker">Daily results</div><h2><b>${total().toLocaleString()}</b> / 6,000</h2><small>${dateLabel} · ${correct}/5 correct</small>${state.runs.map((a,i)=>`<div class="row">#${i+1} ${a.right?'✓':'×'} <progress max="1000" value="${a.points}"></progress> ${a.points/10}% <b>${a.points+(a.right?bonus:0)} pts</b></div>`).join('')}<p>Come back tomorrow for a new rush.</p></section>`)
+ show(`<section class="panel"><div class="kicker">${dev?'Test results':'Daily results'}</div><h2><b>${total().toLocaleString()}</b> / 6,000</h2><small>${dateLabel} · ${correct}/5 correct</small>${state.runs.map((a,i)=>`<div class="row">#${i+1} ${a.right?'✓':'×'} <progress max="1000" value="${a.points}"></progress> ${a.points/10}% <b>${a.points+(a.right?bonus:0)} pts</b></div>`).join('')}<p>${dev?"Daily score unchanged.":"Come back tomorrow for a new rush."}</p>${testLink}</section>`)
+ if(dev)return action('Play again',()=>location.reload())
  action('Copy results',async e=>{
  const msg=['Trivia Rush • '+dateLabel,total()+' / 6,000 pts',correct+'/5 correct',...state.runs.map(a=>(a.right?'🟩':'🟥')+' '+a.points/10+'%')].join('\n')
  const btn=e.currentTarget

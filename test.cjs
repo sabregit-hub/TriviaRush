@@ -15,7 +15,7 @@ const simulate = vm.runInNewContext(physics + `
     if (flight) {
      const gate=level.danger.find(o=>o.k==='gate'&&o.a>x&&o.sign===1)
      const dest=gate&&gate.a<flight[1]?gate.h-[0,0,2.32,1.86,1.58][idx]-.39:2
-     held=y<dest
+     held=y+v*.82<dest
     } else held=false
     if (x>=level.targets[n]) {queue=.8;n++}
    }
@@ -29,3 +29,20 @@ for(let i=0;i<5;i++){
  assert.equal(simulate(i,.035,true),'Spike hit')
  console.log('Passed course', i+1)
 }
+
+// Releasing thrust must preserve upward momentum, then smoothly reverse it.
+vm.runInNewContext(physics + `
+ idx=2;level=course(idx);resetPhysics()
+ x=level.flights[0][0]+3.6;y=2.9;held=true
+ for(let i=0;i<20;i++) assert.equal(step(.03),undefined)
+ const vy=v,altitude=y
+ held=false;step(.03)
+ assert(v>0 && v<vy && y>altitude)
+ for(let i=0;i<20;i++) step(.03)
+ assert(v<0)
+ resetPhysics();held=true;step(.02);held=false
+ let maxTurn=0
+ while(!grounded){step(.02);maxTurn=Math.max(maxTurn,spin)}
+ assert(maxTurn>6 && spin===0 && landing>0)
+`,{assert})
+console.log('Passed flight and landing checks')

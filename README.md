@@ -18,6 +18,10 @@ Tap, click or press Space to start. Press again to jump. From course three onwar
 
 ## Editing and testing
 
+Open **Developer.html** beside index.html or add `?dev=1` to the game URL. Test mode uses the same daily questions, starts with an empty in-memory score and never saves results. Restart clears the test. Exit opens the normal daily. This is a testing shortcut, not access control.
+
+For flight alone, choose **Rush practice** and then **Flight 03**, **04** or **05**. Short taps maintain altitude. Hold to accelerate upwards and release to coast into a dive. On land, holding repeats jumps.
+
 The HTML file is the source. Look for bank for the 100 questions, charts for the obstacle sequences, step for collision physics, schedule for music and draw for the playfield. Each question lists its correct answer first. Choices are shuffled for display.
 
 Run `node test.cjs` to check the courses with simulated inputs and verify that an idle runner crashes. The simulation checks reachability, not human difficulty. The five authored courses repeat each day. Questions rotate in a shuffled 20-day cycle.
