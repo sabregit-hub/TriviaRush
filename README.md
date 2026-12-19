@@ -31,3 +31,11 @@ The HTML file is the source. Look for bank for the 100 questions, charts for the
 Run `node test.cjs` to check the courses with simulated inputs and verify that an idle runner crashes. The simulation checks reachability, not human difficulty. Five new layouts are generated from the course patterns each Monday at local midnight. Your best five daily totals count toward a browser-local weekly score. Global rankings are not active. Questions rotate in a shuffled 20-day cycle.
 
 The Bungee and Space Grotesk font licenses are embedded at the end of index.html.
+
+## Player and developer versions
+
+- [Player build](public/index.html) is the static deployment folder's entry point. Serve only the public directory.
+- [Developer replay](Developer.html) opens the editable [game](index.html) in local test mode. Download the repository and keep both files together.
+- [Live game](https://triviarush.mythiccorgi1025.chatgpt.site)
+
+After editing index.html, run `node test.cjs` and `node build.cjs`. Commit the refreshed public/index.html with the source. Publishing to ChatGPT Sites is a separate step. For Cloudflare Pages use `node build.cjs` and the output directory `public`.

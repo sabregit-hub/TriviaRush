@@ -1,0 +1,8 @@
+const fs = require('node:fs')
+process.chdir(__dirname)
+const s = fs.readFileSync('index.html','utf8').replace(/\r\n/g,'\n').trimEnd()
+const pub=s.replace(/const dev=.*\nconst testLink=.*/,"const dev=false, testLink=''").replace(/\+\(dev\?'<div class="testbar".*?\);background/,';background').replace("dev?'Developer replay':'Daily challenge'","'Daily challenge'").replace("dev?'Start test':'Play today'","'Play today'").replace("if(dev)return action('Play again',()=>location.reload())",'').replace("dev?'Test results':'Daily results'","'Daily results'")
+if(/dev=1|Developer replay|Start test|TEST MODE/.test(pub))throw Error('Dev marker')
+if(!pub.includes("const dev=false, testLink=''"))throw Error('Missing player-only mode')
+fs.mkdirSync('public',{recursive:true})
+fs.writeFileSync('public/index.html',pub)
